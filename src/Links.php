@@ -21,10 +21,15 @@ final class Links
 {
     private const string TABLE = 'telema_links';
 
-    /** @phpstan-impure another job may change the row between two reads */
     public static function get(string $itemId): ?stdClass
     {
         return DB::table(self::TABLE)->where('item_id', $itemId)->first();
+    }
+
+    /** @phpstan-impure sending an article can link it */
+    public static function isLinked(string $itemId): bool
+    {
+        return (self::get($itemId)->task_id ?? null) !== null;
     }
 
     /**

@@ -37,7 +37,7 @@ final readonly class LinkKeyword implements JobHandler
         $typed = trim((string) (is_array($values) ? ($values['words'] ?? '') : ''));
         $words = $typed !== '' ? $typed : trim($item->title);
 
-        if ((Links::get($itemId)->task_id ?? null) !== null) {
+        if (Links::isLinked($itemId)) {
             throw JobFailed::permanently('This article already has a keyword. Unlink it first.');
         }
         if ($words === '') {

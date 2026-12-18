@@ -47,7 +47,7 @@ final readonly class LinkExisting implements JobHandler
         foreach ($page->items as $done => $item) {
             $context->progress($done, count($page->items), $item->title);
 
-            if ((Links::get($item->id)->task_id ?? null) === null) {
+            if (! Links::isLinked($item->id)) {
                 // No date: Teme doesn't say when an older article was published (temecms/teme#1221).
                 Links::remember($item, 'PUBLISHED', false);
 
@@ -56,7 +56,7 @@ final readonly class LinkExisting implements JobHandler
                 } catch (TelemaAway|TelemaRefused $problem) {
                     throw JobFailed::permanently("{$problem->getMessage()} {$linked} linked so far; run it again to go on.");
                 }
-                $linked += (Links::get($item->id)->task_id ?? null) === null ? 0 : 1;
+                $linked += Links::isLinked($item->id) ? 1 : 0;
             }
             $seen++;
         }

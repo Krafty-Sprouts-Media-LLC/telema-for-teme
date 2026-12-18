@@ -14,6 +14,9 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\DB;
 use KraftySprouts\Telema\Links;
 use KraftySprouts\Telema\Tests\Support\FakeTelema;
+use Teme\Contracts\Content\ContentDeleted;
+use Teme\Contracts\Content\ContentScheduled;
+use Teme\Contracts\Content\ItemRef;
 use Teme\Testing\TemeTestCase;
 
 require_once __DIR__.'/Support/FakeTelema.php';
@@ -29,6 +32,8 @@ beforeEach(function (): void {
         'project_id' => 'prj_1',
         'secret' => FakeTelema::SECRET,
     ], agreeHosts: true);
+    // Sends a hook as Teme does. Named as text: a plugin's folder may not import Teme's own classes.
+    $this->tell = fn (object $hook) => app('App\\Domain\\Hooks\\HookDispatcher')->notify($hook);
     $this->row = fn (string $id): ?object => DB::table('telema_links')->where('item_id', $id)->first();
 });
 
@@ -75,6 +80,20 @@ it('sends the address and date on publishing, and draft again on unpublishing', 
     expect($this->telema->keywords['k1']['status'])->toBe('inProgress');
 });
 
+it('follows an article being scheduled', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    ($this->tell)(new ContentScheduled(
+        new ItemRef($item->id, 'post', $item->title, 'scheduled', null, $item->language),
+        'r1',
+        new DateTimeImmutable('+1 day'),
+        null,
+    ));
+
+    expect($this->telema->keywords['k1']['status'])->toBe('scheduled');
+});
+
 it('does not pull back a keyword moved on in Telema when nothing changed here', function (): void {
     ($this->connect)();
     $this->telema->keyword('k1', 'Elk season in Utah');
@@ -99,8 +118,7 @@ it('unlinks an article deleted for good', function (): void {
     ($this->connect)();
     $this->telema->keyword('k1', 'Elk season in Utah');
     $item = $this->draft('Elk season in Utah');
-    Links::deleted($item->id);
-    $this->plugin->runJob('send-item', ['itemId' => $item->id]);
+    ($this->tell)(new ContentDeleted($item->id, 'post', $item->title, null));
 
     expect($this->telema->links)->toBe([])->and(($this->row)($item->id))->toBeNull();
 });
