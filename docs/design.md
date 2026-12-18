@@ -64,7 +64,7 @@ A status goes out only when it differs from the last one sent, so saving a draft
 - **Failures.** Telema being down or busy is tried again, then every fifteen minutes until it goes through. A refused secret stops sending and raises the banner.
 - **Sent for review.** Teme sends plugins no hook for it yet ([temecms/teme#1220](https://github.com/temecms/teme/issues/1220)). Every five minutes the plugin lists the articles in review, and those it last saw in review that have left it. The keyword can be up to five minutes behind.
 - **Unlinked in Telema.** When Telema answers that an article isn't linked, for example because its keyword went to Trash, the plugin forgets the link.
-- **Asks for:** `content.read`, `jobs` and `http`.
+- **Asks for:** `content.read`, `jobs` and `http`. Its manifest also names `telema.invalid`, which can never be a real host, because Teme refuses `http` without a fixed one. The only host it can reach is the one the administrator agrees to.
 - **Keeps:** one table, `telema_links`, with the article's ID, the keyword's ID, title and status, the state to send, the state last sent, and the last error.
 
 ## Known limits

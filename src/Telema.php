@@ -89,6 +89,7 @@ final readonly class Telema
 
     /**
      * @param  array<string, string>  $body
+     *
      * @return array<string, mixed>
      */
     private function call(string $method, string $path, array $body = [], bool $mayDecline = false): array

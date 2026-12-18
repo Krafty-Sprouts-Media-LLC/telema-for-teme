@@ -14,9 +14,9 @@ namespace KraftySprouts\Telema;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use stdClass;
 use Teme\Contracts\Lists\Cell;
 use Teme\Contracts\Lists\PluginList;
-use stdClass;
 
 final readonly class SentList implements PluginList
 {

@@ -17,6 +17,9 @@
         "http",
         "jobs"
     ],
+    "hosts": [
+        "telema.invalid"
+    ],
     "hostsFrom": [
         "telema_url"
     ],

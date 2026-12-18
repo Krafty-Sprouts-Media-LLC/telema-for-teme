@@ -14,13 +14,14 @@ namespace KraftySprouts\Telema;
 
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
-use Teme\Contracts\Content\ItemRef;
 use stdClass;
+use Teme\Contracts\Content\ItemRef;
 
 final class Links
 {
     private const string TABLE = 'telema_links';
 
+    /** @phpstan-impure another job may change the row between two reads */
     public static function get(string $itemId): ?stdClass
     {
         return DB::table(self::TABLE)->where('item_id', $itemId)->first();

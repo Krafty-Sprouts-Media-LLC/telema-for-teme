@@ -60,7 +60,7 @@ jobs:
 
       # Each check runs even when one before it failed, so one run shows everything.
       - name: Tests
-        run: vendor/bin/pest plugins/telema/tests
+        run: vendor/bin/pest --compact plugins/telema/tests
 
       - name: Analysis
         if: success() || failure()

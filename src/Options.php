@@ -49,7 +49,7 @@ final readonly class Options
     /** @return list<string> the content types to link; empty means none */
     public function types(): array
     {
-        return array_values($this->settings->stringList(self::GROUP, 'types'));
+        return $this->settings->stringList(self::GROUP, 'types');
     }
 
     public function covers(string $type): bool
