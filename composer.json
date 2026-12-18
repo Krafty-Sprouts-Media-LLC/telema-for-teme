@@ -1,0 +1,15 @@
+{
+    "name": "krafty-sprouts/telema-for-teme",
+    "type": "teme-plugin",
+    "description": "Links each article to its keyword in Telema, and keeps the keyword's status, address and published date up to date.",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": "^8.4",
+        "teme/contracts": "^1.9"
+    },
+    "autoload": {
+        "psr-4": {
+            "KraftySprouts\\Telema\\": "src/"
+        }
+    }
+}

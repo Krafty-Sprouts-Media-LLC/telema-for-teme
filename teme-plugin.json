@@ -1,0 +1,208 @@
+{
+    "manifest": 1,
+    "name": "krafty-sprouts/telema-for-teme",
+    "code": "telema",
+    "label": "Telema",
+    "description": "Links each article to its keyword in Telema, and keeps the keyword's status, address and published date up to date.",
+    "version": "1.0.0",
+    "requires": {
+        "teme": "^1.24"
+    },
+    "plugin": "KraftySprouts\\Telema\\TelemaPlugin",
+    "license": "GPL-2.0-or-later",
+    "author": "Krafty Sprouts Media, LLC",
+    "homepage": "https://github.com/Krafty-Sprouts-Media-LLC/telema-for-teme",
+    "capabilities": [
+        "content.read",
+        "http",
+        "jobs"
+    ],
+    "hostsFrom": [
+        "telema_url"
+    ],
+    "hooks": [
+        "ContentSaved",
+        "ContentScheduled",
+        "ContentPublished",
+        "ContentUnpublished",
+        "ContentRestored",
+        "ContentDeleted",
+        "SettingsChanged"
+    ],
+    "jobs": [
+        {
+            "key": "send-item",
+            "label": "Tell Telema about an article"
+        },
+        {
+            "key": "send-waiting",
+            "label": "Send what Telema missed",
+            "tries": 1
+        },
+        {
+            "key": "check-reviews",
+            "label": "Look for articles sent for review",
+            "tries": 1
+        },
+        {
+            "key": "link-keyword",
+            "label": "Link a keyword",
+            "tries": 1
+        },
+        {
+            "key": "unlink-keyword",
+            "label": "Unlink the keyword",
+            "tries": 1
+        },
+        {
+            "key": "check-connection",
+            "label": "Check the connection to Telema",
+            "tries": 1
+        },
+        {
+            "key": "link-existing",
+            "label": "Link existing articles to keywords",
+            "long": true,
+            "tries": 1
+        }
+    ],
+    "schedules": [
+        {
+            "job": "send-waiting",
+            "every": "fifteen-minutes"
+        },
+        {
+            "job": "check-reviews",
+            "every": "five-minutes"
+        }
+    ],
+    "owns": {
+        "tables": [
+            "telema_links"
+        ]
+    },
+    "contributes": {
+        "settings": [
+            {
+                "key": "telema_url",
+                "type": "url",
+                "label": "Telema address",
+                "description": "Where your Telema is, starting with https://.",
+                "example": "https://telema.example.com",
+                "default": ""
+            },
+            {
+                "key": "project_id",
+                "type": "text",
+                "label": "Project id",
+                "description": "In Telema, open the site's Settings, then Connection, and choose Direct connection.",
+                "maxLength": 100,
+                "default": ""
+            },
+            {
+                "key": "secret",
+                "type": "secret",
+                "label": "Secret",
+                "description": "Press Replace secret on the same page in Telema, and paste it here. Telema shows it once."
+            },
+            {
+                "key": "types",
+                "type": "type",
+                "multiple": true,
+                "label": "Content types",
+                "description": "Which content to link to keywords.",
+                "default": [
+                    "post"
+                ]
+            },
+            {
+                "key": "auto_link",
+                "type": "boolean",
+                "label": "Link by title",
+                "description": "Link an article by itself when exactly one keyword has its title.",
+                "default": true
+            }
+        ],
+        "actions": [
+            {
+                "id": "check-connection",
+                "label": "Check connection",
+                "description": "Asks Telema which project this site is connected to.",
+                "job": "check-connection"
+            },
+            {
+                "id": "link-existing",
+                "label": "Link existing articles",
+                "description": "Links published articles whose title matches one keyword. Their published date in Telema will be today.",
+                "job": "link-existing"
+            }
+        ],
+        "lists": [
+            {
+                "id": "sent",
+                "label": "Last sent to Telema",
+                "rows": 20,
+                "columns": [
+                    {
+                        "id": "article",
+                        "label": "Article",
+                        "kind": "text"
+                    },
+                    {
+                        "id": "keyword",
+                        "label": "Keyword",
+                        "kind": "text"
+                    },
+                    {
+                        "id": "status",
+                        "label": "Status",
+                        "kind": "badge"
+                    },
+                    {
+                        "id": "when",
+                        "label": "When",
+                        "kind": "text"
+                    },
+                    {
+                        "id": "answer",
+                        "label": "Answer",
+                        "kind": "text"
+                    }
+                ]
+            }
+        ],
+        "editorPanels": [
+            {
+                "id": "keyword",
+                "label": "Telema",
+                "description": "The keyword this article is for.",
+                "icon": "link",
+                "types": [
+                    "post",
+                    "page"
+                ],
+                "actions": [
+                    {
+                        "id": "link",
+                        "label": "Link",
+                        "job": "link-keyword",
+                        "fields": [
+                            {
+                                "key": "words",
+                                "type": "text",
+                                "label": "Keyword (empty uses the title)"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "unlink",
+                        "label": "Unlink",
+                        "job": "unlink-keyword",
+                        "confirm": "Unlink this keyword? It keeps its status in Telema."
+                    }
+                ]
+            }
+        ]
+    },
+    "workerSafe": true
+}

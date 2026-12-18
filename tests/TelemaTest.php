@@ -1,0 +1,240 @@
+<?php
+
+/**
+ * The plugin on a real Teme, through the testing kit, against a stand-in
+ * Telema. Run it from a Teme development checkout, never from a live site.
+ *
+ * @package TelemaForTeme
+ *
+ * @since   1.0.0
+ */
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\DB;
+use KraftySprouts\Telema\Links;
+use KraftySprouts\Telema\Tests\Support\FakeTelema;
+use Teme\Testing\TemeTestCase;
+
+require_once __DIR__.'/Support/FakeTelema.php';
+
+uses(TemeTestCase::class);
+
+beforeEach(function (): void {
+    $this->telema = new FakeTelema;
+    $this->outbound();
+    $this->plugin = $this->plugin(dirname(__DIR__))->enable();
+    $this->connect = fn (array $with = []) => $this->plugin->changeSettings($with + [
+        'telema_url' => 'https://'.FakeTelema::HOST,
+        'project_id' => 'prj_1',
+        'secret' => FakeTelema::SECRET,
+    ], agreeHosts: true);
+    $this->row = fn (string $id): ?object => DB::table('telema_links')->where('item_id', $id)->first();
+});
+
+it('sends nothing until it is connected, and says so', function (): void {
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $this->publish('Elk season in Utah');
+
+    expect($this->telema->calls)->toBe([])
+        ->and($this->plugin->runJob('check-connection')->state)->toBe('failed');
+});
+
+it('links a draft to the one keyword with its title, and marks it In Progress', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+
+    expect($this->telema->links)->toBe([$item->id => 'k1'])
+        ->and($this->telema->keywords['k1']['status'])->toBe('inProgress')
+        ->and(($this->row)($item->id)->keyword_title)->toBe('Elk season in Utah')
+        ->and((bool) ($this->row)($item->id)->waiting)->toBeFalse();
+});
+
+it('leaves an article alone when no keyword, or more than one, has its title', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Twin title')->keyword('k2', 'Twin title');
+    $this->draft('Twin title');
+    $this->draft('Nothing like it');
+
+    expect($this->telema->links)->toBe([])->and($this->telema->sent('/status'))->toBe([]);
+});
+
+it('sends the address and date on publishing, and draft again on unpublishing', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->publish('Elk season in Utah');
+    $published = array_values(array_filter($this->telema->sent('/status'), fn (array $b): bool => $b['status'] === 'PUBLISHED'));
+
+    expect($published)->toHaveCount(1)
+        ->and($published[0]['url'])->toBe($item->url)
+        ->and(strtotime($published[0]['publishedAt']))->toBeGreaterThan(time() - 600)
+        ->and($this->telema->keywords['k1']['status'])->toBe('published');
+
+    $this->unpublish($item);
+    expect($this->telema->keywords['k1']['status'])->toBe('inProgress');
+});
+
+it('does not pull back a keyword moved on in Telema when nothing changed here', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    $this->telema->keywords['k1']['status'] = 'ready';
+    $this->plugin->runJob('send-item', ['itemId' => $item->id]);
+    $this->plugin->runSchedules(now()->addMinutes(20));
+
+    expect($this->telema->keywords['k1']['status'])->toBe('ready');
+});
+
+it('keeps the link in the trash', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    $this->trash($item);
+
+    expect($this->telema->links)->toBe([$item->id => 'k1']);
+});
+
+it('unlinks an article deleted for good', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    Links::deleted($item->id);
+    $this->plugin->runJob('send-item', ['itemId' => $item->id]);
+
+    expect($this->telema->links)->toBe([])->and(($this->row)($item->id))->toBeNull();
+});
+
+it('keeps a change while Telema is away, and sends it on the next round', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    $this->telema->away = true;
+    $this->unpublish($this->publish('Elk season in Utah two'));
+    Links::remember($item, 'PUBLISHED', true);
+    $this->plugin->runJob('send-item', ['itemId' => $item->id]);
+    expect((bool) ($this->row)($item->id)->waiting)->toBeTrue()
+        ->and(($this->row)($item->id)->error)->toContain('didn’t answer');
+
+    $this->telema->away = false;
+    $this->plugin->runSchedules(now()->addMinutes(20));
+    expect((bool) ($this->row)($item->id)->waiting)->toBeFalse()
+        ->and(($this->row)($item->id)->error)->toBeNull()
+        ->and($this->telema->keywords['k1']['status'])->toBe('published');
+});
+
+it('stops on a refused secret, then sends what waited once it is fixed', function (): void {
+    ($this->connect)(['secret' => 'wrong']);
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    expect(Links::refused())->toBeTrue();
+
+    $before = count($this->telema->calls);
+    $this->plugin->runSchedules(now()->addMinutes(20));
+    expect(count($this->telema->calls) - $before)->toBeLessThanOrEqual(1);
+
+    ($this->connect)();
+    expect(Links::refused())->toBeFalse()->and($this->telema->links)->toBe([$item->id => 'k1']);
+});
+
+it('forgets a link Telema no longer has', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    $this->telema->links = [];
+    Links::remember($item, 'REVIEW', true);
+    $this->plugin->runJob('send-item', ['itemId' => $item->id]);
+
+    expect(($this->row)($item->id)->task_id)->toBeNull()->and((bool) ($this->row)($item->id)->waiting)->toBeFalse();
+});
+
+it('notices an article sent for review, and one that left it', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    DB::table('contents')->where('id', $item->id)->update(['status' => 'review']);
+    $this->plugin->runJob('check-reviews');
+    expect($this->telema->keywords['k1']['status'])->toBe('pending');
+
+    DB::table('contents')->where('id', $item->id)->update(['status' => 'draft']);
+    $this->plugin->runJob('check-reviews');
+    expect($this->telema->keywords['k1']['status'])->toBe('inProgress');
+});
+
+it('links from the panel by exact title, offers the matches otherwise, and unlinks', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah')->keyword('k2', 'Elk season in Idaho');
+    $item = $this->draft('My hunting notes');
+    $link = fn (string $words) => $this->plugin->runJob('link-keyword', ['itemId' => $item->id, 'values' => ['words' => $words]]);
+
+    $link('elk season');
+    expect($this->telema->links)->toBe([])
+        ->and(array_column(Links::found($item->id), 'title'))->toBe(['Elk season in Utah', 'Elk season in Idaho']);
+
+    $link('elk season in idaho');
+    expect($this->telema->links)->toBe([$item->id => 'k2'])
+        ->and($this->telema->keywords['k2']['status'])->toBe('inProgress')
+        ->and(Links::found($item->id))->toBe([]);
+
+    expect($link('elk season in utah')->state)->toBe('failed');
+
+    $this->plugin->runJob('unlink-keyword', ['itemId' => $item->id]);
+    expect($this->telema->links)->toBe([])->and(($this->row)($item->id)->task_id)->toBeNull();
+});
+
+it('does not link again by itself straight after someone unlinks', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    $this->plugin->runJob('unlink-keyword', ['itemId' => $item->id]);
+    $this->plugin->runSchedules(now()->addMinutes(20));
+    expect($this->telema->links)->toBe([]);
+});
+
+it('links articles published before it was connected', function (): void {
+    $one = $this->publish('Elk season in Utah');
+    $this->publish('Nothing like it');
+    ($this->connect)(['auto_link' => false]);
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $run = $this->plugin->runJob('link-existing');
+
+    expect($run->state)->toBe('finished')
+        ->and($run->message)->toContain('1')
+        ->and($this->telema->links)->toBe([$one->id => 'k1'])
+        ->and($this->telema->sent('/status')[0])->not->toHaveKey('publishedAt')
+        ->and($this->telema->sent('/status')[0]['url'])->toBe($one->url);
+});
+
+it('checks the connection', function (): void {
+    ($this->connect)();
+    expect($this->plugin->runJob('check-connection'))->state->toBe('finished')->message->toContain('example.com');
+
+    $this->telema->notTelema = true;
+    expect($this->plugin->runJob('check-connection'))->state->toBe('failed')->message->toContain('isn’t Telema');
+});
+
+it('never stores or sends the secret anywhere but the header', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $this->publish('Elk season in Utah');
+
+    expect(json_encode(DB::table('telema_links')->get()).json_encode($this->telema->calls))->not->toContain(FakeTelema::SECRET);
+});
+
+it('shows the keyword in the panel, and a banner while it is not connected', function (): void {
+    $item = $this->draft('Elk season in Utah');
+    expect($this->plugin->statusChecks())->toHaveCount(1)
+        ->and($this->plugin->panel('keyword')->view($item)['status'])->toContain('isn’t connected');
+
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Montana');
+    $this->plugin->runJob('link-keyword', ['itemId' => $item->id, 'values' => ['words' => 'montana']]);
+    $view = $this->plugin->panel('keyword')->view($item);
+
+    expect($this->plugin->statusChecks())->toBe([])
+        ->and(array_column($view['rows'], 'value', 'label'))->toMatchArray(['Keyword' => 'Elk season in Montana', 'Status in Telema' => 'In Progress']);
+});
+
+it('leaves nothing behind for the next request', function (): void {
+    $this->assertWorkerSafe(['/'], requests: 20);
+});

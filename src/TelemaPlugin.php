@@ -1,0 +1,128 @@
+<?php
+
+/**
+ * Links articles to their keywords in Telema, and keeps each keyword's status right.
+ *
+ * @package TelemaForTeme
+ *
+ * @since   1.0.0
+ */
+
+declare(strict_types=1);
+
+namespace KraftySprouts\Telema;
+
+use DateTimeInterface;
+use KraftySprouts\Telema\Jobs\CheckConnection;
+use KraftySprouts\Telema\Jobs\CheckReviews;
+use KraftySprouts\Telema\Jobs\LinkExisting;
+use KraftySprouts\Telema\Jobs\LinkKeyword;
+use KraftySprouts\Telema\Jobs\SendItem;
+use KraftySprouts\Telema\Jobs\SendWaiting;
+use KraftySprouts\Telema\Jobs\UnlinkKeyword;
+use Teme\Contracts\Content\ContentDeleted;
+use Teme\Contracts\Content\ContentPublished;
+use Teme\Contracts\Content\ContentReader;
+use Teme\Contracts\Content\ContentRestored;
+use Teme\Contracts\Content\ContentSaved;
+use Teme\Contracts\Content\ContentScheduled;
+use Teme\Contracts\Content\ContentUnpublished;
+use Teme\Contracts\Content\ItemRef;
+use Teme\Contracts\Editor\HasEditorPanels;
+use Teme\Contracts\Hooks\Hooks;
+use Teme\Contracts\Http\OutboundHttp;
+use Teme\Contracts\Jobs\Jobs;
+use Teme\Contracts\Jobs\PluginHasJobs;
+use Teme\Contracts\Jobs\QueueOptions;
+use Teme\Contracts\Lists\HasPluginLists;
+use Teme\Contracts\Plugins\Plugin;
+use Teme\Contracts\Settings\SecretReader;
+use Teme\Contracts\Settings\SettingsChanged;
+use Teme\Contracts\Settings\SettingsReader;
+use Teme\Contracts\Status\ChecksStatus;
+
+final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasPluginLists, Plugin, PluginHasJobs
+{
+    private Options $options;
+
+    private Telema $telema;
+
+    public function __construct(
+        private ContentReader $content,
+        private Jobs $jobs,
+        OutboundHttp $http,
+        SettingsReader $settings,
+        SecretReader $secrets,
+    ) {
+        $this->options = new Options($settings, $secrets);
+        $this->telema = new Telema($http, $this->options);
+    }
+
+    public function register(Hooks $hooks): void
+    {
+        $hooks->on(ContentSaved::class, fn (ContentSaved $e) => $this->note($e->item));
+        $hooks->on(ContentScheduled::class, fn (ContentScheduled $e) => $this->note($e->item));
+        $hooks->on(ContentPublished::class, fn (ContentPublished $e) => $this->note($e->item, $e->publishedAt));
+        $hooks->on(ContentUnpublished::class, fn (ContentUnpublished $e) => $this->note($e->item));
+        $hooks->on(ContentRestored::class, fn (ContentRestored $e) => $this->note($e->item));
+        $hooks->on(ContentDeleted::class, function (ContentDeleted $e): void {
+            if (Links::deleted($e->id)) {
+                $this->send($e->id);
+            }
+        });
+        $hooks->on(SettingsChanged::class, function (SettingsChanged $e): void {
+            if ($e->group === Options::GROUP && $this->options->ready()) {
+                Links::clearRefused();
+                $this->jobs->queue('send-waiting', options: new QueueOptions(uniqueKey: 'waiting'));
+            }
+        });
+    }
+
+    public function jobs(): array
+    {
+        $sender = new Sender($this->telema, $this->options);
+
+        return [
+            'send-item' => new SendItem($sender, $this->jobs),
+            'send-waiting' => new SendWaiting($this->telema, $this->options, $this->jobs),
+            'check-reviews' => new CheckReviews($this->content, $this->options, $this->jobs),
+            'link-keyword' => new LinkKeyword($this->telema, $sender, $this->content),
+            'unlink-keyword' => new UnlinkKeyword($this->telema, $this->content),
+            'check-connection' => new CheckConnection($this->telema),
+            'link-existing' => new LinkExisting($this->content, $sender, $this->options, $this->jobs),
+        ];
+    }
+
+    public function editorPanels(): array
+    {
+        return ['keyword' => new Panel($this->options)];
+    }
+
+    public function pluginLists(): array
+    {
+        return ['sent' => new SentList];
+    }
+
+    public function statusChecks(): array
+    {
+        return [new ConnectionCheck($this->options)];
+    }
+
+    /** Runs inside the editor's save, so it only writes one row and queues. */
+    private function note(ItemRef $item, ?DateTimeInterface $publishedAt = null): void
+    {
+        $state = Words::state($item->status);
+
+        if ($state === null || ! $this->options->covers($item->type) || ! $this->options->ready()) {
+            return;
+        }
+        if (Links::remember($item, $state, $this->options->linksByTitle(), $publishedAt)) {
+            $this->send($item->id);
+        }
+    }
+
+    private function send(string $itemId): void
+    {
+        $this->jobs->queue('send-item', ['itemId' => $itemId], options: new QueueOptions(uniqueKey: 'item:'.$itemId));
+    }
+}

@@ -37,8 +37,9 @@ A **Telema** panel:
     [ Unlink ]
 
     Not linked
-    [ Find a keyword ]   search words, or the article's title when left empty
-    [ Link ]             choose from the keywords found
+    [ Link ]   type some of the keyword's words; empty uses the article's title
+
+One exact title, or a single match for words someone typed, is linked. Otherwise the panel lists what it found, and the person types one in full. A list to choose from isn't possible yet: Teme asks a panel for its choices without saying which article is open.
 
 The status is Telema's at the last exchange. A change made in Telema since then doesn't show until the next one.
 
