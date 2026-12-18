@@ -2,7 +2,7 @@
 
 Dates are dd/MM/yyyy.
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 18/12/2026
 
 ### Added
 
