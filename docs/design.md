@@ -87,3 +87,4 @@ A status goes out only when it differs from the last one sent, so saving a draft
 
 - Tests first. Telema is a stand-in that answers as its connection guide says. Unit and database tests never start Teme or touch a site's database.
 - Then by hand on a local Teme site, against a test project in Telema: link, review, schedule, publish, unpublish, delete, a wrong secret, and Telema unreachable.
+- 1.1.0 was run through all of that but an outage on Teme 4.9.5 and Telema 0.104.0, test copies of both, on 26/12/2026. Teme refuses private addresses, so its requests were handed on to Telema on the same machine without `https`.
