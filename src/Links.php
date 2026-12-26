@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace KraftySprouts\Telema;
 
-use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 use Teme\Contracts\Content\ItemRef;
@@ -37,9 +36,9 @@ final class Links
      * tell Telema: a linked article whose state or address changed, or, when
      * linking by title, an unlinked one with a title not tried yet.
      */
-    public static function remember(ItemRef $item, string $state, bool $byTitle, ?DateTimeInterface $publishedAt = null): bool
+    public static function remember(ItemRef $item, string $state, bool $byTitle): bool
     {
-        return DB::transaction(function () use ($item, $state, $byTitle, $publishedAt): bool {
+        return DB::transaction(function () use ($item, $state, $byTitle): bool {
             $row = DB::table(self::TABLE)->where('item_id', $item->id)->lockForUpdate()->first();
             $title = mb_substr(trim($item->title), 0, 512);
             $waiting = $row !== null && $row->task_id !== null
@@ -52,7 +51,7 @@ final class Links
                 'url' => $item->url,
                 'waiting' => $waiting,
                 'updated_at' => now(),
-            ] + ($publishedAt === null ? [] : ['published_at' => $publishedAt]));
+            ] + ($item->publishedAt === null ? [] : ['published_at' => $item->publishedAt]));
 
             return $waiting;
         });
@@ -150,12 +149,6 @@ final class Links
     public static function waiting(int $limit): array
     {
         return array_values(DB::table(self::TABLE)->where('waiting', true)->orderBy('updated_at')->limit($limit)->pluck('item_id')->all());
-    }
-
-    /** @return list<string> articles last seen in review */
-    public static function inReview(): array
-    {
-        return array_values(DB::table(self::TABLE)->where('state', 'REVIEW')->where('deleted', false)->limit(500)->pluck('item_id')->all());
     }
 
     /** Whether Telema refused the connection itself, not one article. */

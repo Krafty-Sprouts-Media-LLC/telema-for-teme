@@ -2,6 +2,15 @@
 
 Dates are dd/MM/yyyy.
 
+## [1.1.0] - 26/12/2026
+
+Needs Teme 2.4 or later.
+
+### Changed
+
+- A keyword moves to Pending as soon as its article is sent for review, and back as soon as it's returned. It took up to five minutes (#2).
+- Link existing articles sends the date each article was first published, not the day you linked it (#1).
+
 ## [1.0.0] - 18/12/2026
 
 ### Added

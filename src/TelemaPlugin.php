@@ -12,9 +12,7 @@ declare(strict_types=1);
 
 namespace KraftySprouts\Telema;
 
-use DateTimeInterface;
 use KraftySprouts\Telema\Jobs\CheckConnection;
-use KraftySprouts\Telema\Jobs\CheckReviews;
 use KraftySprouts\Telema\Jobs\LinkExisting;
 use KraftySprouts\Telema\Jobs\LinkKeyword;
 use KraftySprouts\Telema\Jobs\SendItem;
@@ -24,6 +22,7 @@ use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReader;
 use Teme\Contracts\Content\ContentRestored;
+use Teme\Contracts\Content\ContentReviewChanged;
 use Teme\Contracts\Content\ContentSaved;
 use Teme\Contracts\Content\ContentScheduled;
 use Teme\Contracts\Content\ContentUnpublished;
@@ -62,9 +61,16 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
     {
         $hooks->on(ContentSaved::class, fn (ContentSaved $e) => $this->note($e->item));
         $hooks->on(ContentScheduled::class, fn (ContentScheduled $e) => $this->note($e->item));
-        $hooks->on(ContentPublished::class, fn (ContentPublished $e) => $this->note($e->item, $e->publishedAt));
+        $hooks->on(ContentPublished::class, fn (ContentPublished $e) => $this->note($e->item));
         $hooks->on(ContentUnpublished::class, fn (ContentUnpublished $e) => $this->note($e->item));
         $hooks->on(ContentRestored::class, fn (ContentRestored $e) => $this->note($e->item));
+        $hooks->on(ContentReviewChanged::class, function (ContentReviewChanged $e): void {
+            // A review also closes when its article is published, which has its own hook, or trashed,
+            // which moves no keyword.
+            if (in_array($e->change, [ContentReviewChanged::SUBMITTED, ContentReviewChanged::RETURNED], true)) {
+                $this->note($e->item);
+            }
+        });
         $hooks->on(ContentDeleted::class, function (ContentDeleted $e): void {
             if (Links::deleted($e->id)) {
                 $this->send($e->id);
@@ -85,7 +91,6 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
         return [
             'send-item' => new SendItem($sender, $this->jobs),
             'send-waiting' => new SendWaiting($this->telema, $this->options, $this->jobs),
-            'check-reviews' => new CheckReviews($this->content, $this->options, $this->jobs),
             'link-keyword' => new LinkKeyword($this->telema, $sender, $this->content),
             'unlink-keyword' => new UnlinkKeyword($this->telema, $this->content),
             'check-connection' => new CheckConnection($this->telema),
@@ -109,14 +114,14 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
     }
 
     /** Runs inside the editor's save, so it only writes one row and queues. */
-    private function note(ItemRef $item, ?DateTimeInterface $publishedAt = null): void
+    private function note(ItemRef $item): void
     {
         $state = Words::state($item->status);
 
         if ($state === null || ! $this->options->covers($item->type) || ! $this->options->ready()) {
             return;
         }
-        if (Links::remember($item, $state, $this->options->linksByTitle(), $publishedAt)) {
+        if (Links::remember($item, $state, $this->options->linksByTitle())) {
             $this->send($item->id);
         }
     }
