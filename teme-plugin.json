@@ -4,9 +4,9 @@
     "code": "telema",
     "label": "Telema",
     "description": "Links each article to its keyword in Telema, and keeps the keyword's status, address and published date up to date.",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "requires": {
-        "teme": "^1.24"
+        "teme": "^1.27"
     },
     "plugin": "KraftySprouts\\Telema\\TelemaPlugin",
     "license": "GPL-2.0-or-later",
@@ -28,6 +28,7 @@
         "ContentScheduled",
         "ContentPublished",
         "ContentUnpublished",
+        "ContentReviewChanged",
         "ContentRestored",
         "ContentDeleted",
         "SettingsChanged"
@@ -40,11 +41,6 @@
         {
             "key": "send-waiting",
             "label": "Send what Telema missed",
-            "tries": 1
-        },
-        {
-            "key": "check-reviews",
-            "label": "Look for articles sent for review",
             "tries": 1
         },
         {
@@ -73,10 +69,6 @@
         {
             "job": "send-waiting",
             "every": "fifteen-minutes"
-        },
-        {
-            "job": "check-reviews",
-            "every": "five-minutes"
         }
     ],
     "owns": {
@@ -136,7 +128,7 @@
             {
                 "id": "link-existing",
                 "label": "Link existing articles",
-                "description": "Links published articles whose title matches one keyword. Their published date in Telema will be today.",
+                "description": "Links published articles whose title matches one keyword, with the date each was first published.",
                 "job": "link-existing"
             }
         ],

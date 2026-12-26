@@ -18,7 +18,7 @@ Telema for Teme links each article on your site to the keyword it was written fo
 | In Teme | The keyword in Telema |
 |---|---|
 | A draft is saved, and its title matches one keyword | Linked, and moved to In Progress |
-| Sent for review | Pending, within five minutes |
+| Sent for review | Pending |
 | Scheduled | Scheduled |
 | Published | Published, with the address and date |
 | Returned to draft, or unpublished | In Progress |
@@ -29,7 +29,7 @@ A keyword moves only when its article changes. Saving a published article again 
 
 ## Requirements
 
-- Teme 1.24 or later, with its queue worker and scheduler running
+- Teme 2.4 or later, with its queue worker and scheduler running
 - Telema at an `https://` address your Teme server can reach
 - A site in Telema for each Teme site you connect
 
@@ -70,9 +70,7 @@ When several keywords match, the panel lists them. Type the one you want in full
 
 ## Articles you already published
 
-**Link existing articles**, on the settings page, links every published article whose title matches one keyword.
-
-Teme can't yet tell plugins when an older article was published, so Telema shows the day you linked it as its published date. If those dates matter to you, wait until [Teme supports this](https://github.com/temecms/teme/issues/1221).
+**Link existing articles**, on the settings page, links every published article whose title matches one keyword. Telema gets the date each one was first published.
 
 ## What it can access
 

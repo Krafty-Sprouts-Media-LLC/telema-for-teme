@@ -48,7 +48,6 @@ final readonly class LinkExisting implements JobHandler
             $context->progress($done, count($page->items), $item->title);
 
             if (! Links::isLinked($item->id)) {
-                // No date: Teme doesn't say when an older article was published (temecms/teme#1221).
                 Links::remember($item, 'PUBLISHED', false);
 
                 try {

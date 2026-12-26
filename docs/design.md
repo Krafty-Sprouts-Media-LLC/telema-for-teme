@@ -1,6 +1,6 @@
 # Telema for Teme: design
 
-Status: approved 18/12/2026.
+Status: approved 18/12/2026. Updated 26/12/2026 for 1.1.0.
 
 ## What it's for
 
@@ -62,14 +62,13 @@ A status goes out only when it differs from the last one sent, so saving a draft
 
 - **Nothing waits on Telema.** A hook writes the article's new state to the plugin's own table and queues a job. The job sends the newest state, so a burst of changes ends in the right one.
 - **Failures.** Telema being down or busy is tried again, then every fifteen minutes until it goes through. A refused secret stops sending and raises the banner.
-- **Sent for review.** Teme sends plugins no hook for it yet ([temecms/teme#1220](https://github.com/temecms/teme/issues/1220)). Every five minutes the plugin lists the articles in review, and those it last saw in review that have left it. The keyword can be up to five minutes behind.
+- **Sent for review.** Teme's own hook says when a review starts and when an article is returned. It also says when a review closes because the article was published or trashed; the plugin leaves those alone, because publishing has its own hook and the trash moves no keyword.
 - **Unlinked in Telema.** When Telema answers that an article isn't linked, for example because its keyword went to Trash, the plugin forgets the link.
 - **Asks for:** `content.read`, `jobs` and `http`. Its manifest also names `telema.invalid`, which can never be a real host, because Teme refuses `http` without a fixed one. The only host it can reach is the one the administrator agrees to.
 - **Keeps:** one table, `telema_links`, with the article's ID, the keyword's ID, title and status, the state to send, the state last sent, and the last error.
 
 ## Known limits
 
-- Teme doesn't tell plugins when an older article was first published ([temecms/teme#1221](https://github.com/temecms/teme/issues/1221)). Linking existing articles sends the address without a date, and Telema then uses the day it was linked.
 - Telema's direct connection has no Ready status, so no article state maps to it.
 
 ## Not in the first version
@@ -88,3 +87,4 @@ A status goes out only when it differs from the last one sent, so saving a draft
 
 - Tests first. Telema is a stand-in that answers as its connection guide says. Unit and database tests never start Teme or touch a site's database.
 - Then by hand on a local Teme site, against a test project in Telema: link, review, schedule, publish, unpublish, delete, a wrong secret, and Telema unreachable.
+- 1.1.0 was run through all of that but an outage on Teme 4.9.5 and Telema 0.104.0, test copies of both, on 26/12/2026. Teme refuses private addresses, so its requests were handed on to Telema on the same machine without `https`.

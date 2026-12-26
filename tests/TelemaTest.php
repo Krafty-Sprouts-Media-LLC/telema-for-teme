@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use KraftySprouts\Telema\Links;
 use KraftySprouts\Telema\Tests\Support\FakeTelema;
 use Teme\Contracts\Content\ContentDeleted;
+use Teme\Contracts\Content\ContentReviewChanged;
 use Teme\Contracts\Content\ContentScheduled;
 use Teme\Contracts\Content\ItemRef;
 use Teme\Testing\TemeTestCase;
@@ -34,6 +35,11 @@ beforeEach(function (): void {
     ], agreeHosts: true);
     // Sends a hook as Teme does. Named as text: a plugin's folder may not import Teme's own classes.
     $this->tell = fn (object $hook) => app('App\\Domain\\Hooks\\HookDispatcher')->notify($hook);
+    $this->review = fn (ItemRef $item, string $status, string $change) => ($this->tell)(new ContentReviewChanged(
+        new ItemRef($item->id, 'post', $item->title, $status, $status === 'published' ? $item->url : null, $item->language, publishedAt: $item->publishedAt),
+        $change,
+        null,
+    ));
     $this->row = fn (string $id): ?object => DB::table('telema_links')->where('item_id', $id)->first();
 });
 
@@ -166,17 +172,38 @@ it('forgets a link Telema no longer has', function (): void {
     expect(($this->row)($item->id)->task_id)->toBeNull()->and((bool) ($this->row)($item->id)->waiting)->toBeFalse();
 });
 
-it('notices an article sent for review, and one that left it', function (): void {
+it('follows an article sent for review, and one returned to its writer', function (): void {
     ($this->connect)();
     $this->telema->keyword('k1', 'Elk season in Utah');
     $item = $this->draft('Elk season in Utah');
-    DB::table('contents')->where('id', $item->id)->update(['status' => 'review']);
-    $this->plugin->runJob('check-reviews');
+    ($this->review)($item, 'review', ContentReviewChanged::SUBMITTED);
     expect($this->telema->keywords['k1']['status'])->toBe('pending');
 
-    DB::table('contents')->where('id', $item->id)->update(['status' => 'draft']);
-    $this->plugin->runJob('check-reviews');
+    ($this->review)($item, 'draft', ContentReviewChanged::RETURNED);
     expect($this->telema->keywords['k1']['status'])->toBe('inProgress');
+});
+
+it('leaves a published article’s keyword alone while an update to it is reviewed', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->publish('Elk season in Utah');
+    $before = count($this->telema->sent('/status'));
+    ($this->review)($item, 'published', ContentReviewChanged::SUBMITTED);
+    ($this->review)($item, 'published', ContentReviewChanged::RETURNED);
+
+    expect($this->telema->keywords['k1']['status'])->toBe('published')
+        ->and($this->telema->sent('/status'))->toHaveCount($before);
+});
+
+it('changes nothing when an article in review goes to the trash', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    ($this->review)($item, 'review', ContentReviewChanged::SUBMITTED);
+    // Teme closes the review and calls the article a draft again, on its way to the trash.
+    ($this->review)($item, 'draft', ContentReviewChanged::CLOSED);
+
+    expect($this->telema->keywords['k1']['status'])->toBe('pending');
 });
 
 it('links from the panel by exact title, offers the matches otherwise, and unlinks', function (): void {
@@ -209,9 +236,10 @@ it('does not link again by itself straight after someone unlinks', function (): 
     expect($this->telema->links)->toBe([]);
 });
 
-it('links articles published before it was connected', function (): void {
+it('links articles published before it was connected, with the date each was published', function (): void {
     $one = $this->publish('Elk season in Utah');
     $this->publish('Nothing like it');
+    DB::table('contents')->where('id', $one->id)->update(['published_at' => '2024-03-05 10:00:00+00']);
     ($this->connect)(['auto_link' => false]);
     $this->telema->keyword('k1', 'Elk season in Utah');
     $run = $this->plugin->runJob('link-existing');
@@ -219,7 +247,7 @@ it('links articles published before it was connected', function (): void {
     expect($run->state)->toBe('finished')
         ->and($run->message)->toContain('1')
         ->and($this->telema->links)->toBe([$one->id => 'k1'])
-        ->and($this->telema->sent('/status')[0])->not->toHaveKey('publishedAt')
+        ->and($this->telema->sent('/status')[0]['publishedAt'] ?? null)->toBe('2024-03-05T10:00:00Z')
         ->and($this->telema->sent('/status')[0]['url'])->toBe($one->url);
 });
 
