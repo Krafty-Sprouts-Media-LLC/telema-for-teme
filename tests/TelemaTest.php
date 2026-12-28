@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use KraftySprouts\Telema\Links;
 use KraftySprouts\Telema\Tests\Support\FakeTelema;
 use Teme\Contracts\Content\ContentDeleted;
+use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReviewChanged;
 use Teme\Contracts\Content\ContentScheduled;
 use Teme\Contracts\Content\ItemRef;
@@ -40,6 +41,14 @@ beforeEach(function (): void {
         $change,
         null,
     ));
+    // Tells the plugin the article is live at this address, with the headline it has.
+    $this->live = fn (ItemRef $item, string $url) => ($this->tell)(new ContentPublished(
+        new ItemRef($item->id, 'post', $item->title, 'published', $url, $item->language, publishedAt: '2026-12-01T10:00:00+00:00'),
+        'r1',
+        true,
+        new DateTimeImmutable('2026-12-01T10:00:00+00:00'),
+        null,
+    ));
     $this->row = fn (string $id): ?object => DB::table('telema_links')->where('item_id', $id)->first();
 });
 
@@ -60,6 +69,61 @@ it('links a draft to the one keyword with its title, and marks it In Progress', 
         ->and($this->telema->keywords['k1']['status'])->toBe('inProgress')
         ->and(($this->row)($item->id)->keyword_title)->toBe('Elk season in Utah')
         ->and((bool) ($this->row)($item->id)->waiting)->toBeFalse();
+});
+
+it('links an article by its address when its headline is longer than the keyword', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'national parks in wyoming')->keyword('k2', 'national parks in wyoming and montana');
+    $item = $this->draft('National Parks in Wyoming: Fees and Best Times to Visit');
+    expect($this->telema->links)->toBe([]);
+
+    ($this->live)($item, 'https://example.com/travel/national-parks-in-wyoming/');
+    expect($this->telema->links)->toBe([$item->id => 'k1'])
+        ->and($this->telema->keywords['k1']['status'])->toBe('published')
+        ->and(($this->row)($item->id)->keyword_title)->toBe('national parks in wyoming')
+        ->and($this->telema->sent('/status')[0]['url'])->toBe('https://example.com/travel/national-parks-in-wyoming/');
+});
+
+it('looks for an address once, and never takes a keyword that only looks like it', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'national parks');
+    $item = $this->draft('A headline of its own');
+    ($this->live)($item, 'https://example.com/national-parks-in-wyoming/');
+    $before = count($this->telema->calls);
+    ($this->live)($item, 'https://example.com/national-parks-in-wyoming/');
+
+    expect($this->telema->links)->toBe([])->and(count($this->telema->calls))->toBe($before);
+});
+
+it('leaves a keyword someone else’s article has, whatever the address says', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'national parks in wyoming');
+    $first = $this->draft('National parks in Wyoming');
+    $second = $this->draft('Our favourite parks');
+    ($this->live)($second, 'https://example.com/national-parks-in-wyoming/');
+
+    expect($this->telema->links)->toBe([$first->id => 'k1']);
+});
+
+it('stays unlinked when a draft someone unlinked is published', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'national parks in wyoming');
+    $item = $this->draft('National parks in Wyoming');
+    $this->plugin->runJob('unlink-keyword', ['itemId' => $item->id]);
+    ($this->live)($item, 'https://example.com/national-parks-in-wyoming/');
+
+    expect($this->telema->links)->toBe([]);
+});
+
+it('links existing articles by their address too', function (): void {
+    $item = $this->publish('National parks in Wyoming');
+    ($this->connect)(['auto_link' => false]);
+    $this->telema->keyword('k1', 'national parks in wyoming');
+    // Its headline grew after it was published; its address stayed.
+    DB::table('content_revisions')->where('content_id', $item->id)->update(['title' => 'National Parks in Wyoming: Fees and Tips']);
+    $this->plugin->runJob('link-existing');
+
+    expect($this->telema->links)->toBe([$item->id => 'k1']);
 });
 
 it('leaves an article alone when no keyword, or more than one, has its title', function (): void {
