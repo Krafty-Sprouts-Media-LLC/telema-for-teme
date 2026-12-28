@@ -2,6 +2,26 @@
 
 Dates are dd/MM/yyyy.
 
+## [1.3.0] - Unreleased
+
+Needs Teme 4.4 or later. **After updating, open Plugins and agree to the update.** Telema now has pages of its own, so Teme asks once, and nothing is linked or sent until someone agrees.
+
+### Added
+
+- **Overview**: whether Telema answers, how many articles are linked, how many have no keyword or are waiting, and what was last sent (#5).
+- **Articles**: every article with its keyword, with search and a filter. Its menu links, looks again or unlinks (#5).
+- When no keyword is exactly an article's address or title, the closest ones are kept to choose from.
+- Link existing articles shows how far it is, and how the last run went.
+
+### Changed
+
+- Settings holds only settings, in two parts: Connection and Linking.
+- Administrators can open the new pages. Nobody else can until they're given **Manage keywords in Telema**.
+
+### Fixed
+
+- "Last sent" no longer changes when sending failed.
+
 ## [1.2.0] - 28/12/2026
 
 After updating, press Link existing articles again: it finds the articles 1.1.0 missed.

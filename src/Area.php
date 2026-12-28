@@ -42,6 +42,14 @@ final readonly class Area implements DrawsPageParts, HasRowById, PluginArea
     /** How many articles Overview lists. */
     private const int LATEST = 10;
 
+    /** The most of a title and of a keyword the tables show, so they fit without scrolling. The article's page has both in full. */
+    private const int MOST_TITLE = 34;
+
+    private const int MOST_KEYWORD = 32;
+
+    /** The most of a keyword a menu shows: Teme cuts a choice after 24 characters, its number among them. */
+    private const int MOST_CHOICE = 20;
+
     public function __construct(
         private Telema $telema,
         private Options $options,
@@ -97,7 +105,8 @@ final readonly class Area implements DrawsPageParts, HasRowById, PluginArea
         if ($record === 'sent') {
             $rows = array_map($this->line(...), Links::latest(self::LATEST));
 
-            return new RowPage($rows, count($rows));
+            // No total, so that Teme shows no number beside Overview.
+            return new RowPage($rows);
         }
 
         [$rows, $total] = Links::page($query->search, $query->filters['keyword'] ?? '', $query->page, $query->perPage);
@@ -220,14 +229,14 @@ final readonly class Area implements DrawsPageParts, HasRowById, PluginArea
         $close = Links::close($row);
 
         $cells = [
-            'article' => Cell::text(trim((string) $row->title) === '' ? '(no title)' : (string) $row->title),
+            'article' => Cell::text(trim((string) $row->title) === '' ? '(no title)' : Words::start((string) $row->title, self::MOST_TITLE)),
             'status' => match (true) {
                 $row->error !== null => Cell::badge('Not sent', 'danger'),
                 $linked => Cell::badge(Words::keyword((string) $row->keyword_status), Words::tone((string) $row->keyword_status)),
                 $close !== [] => Cell::badge('Choose a keyword', 'warn'),
                 default => Cell::badge('No keyword'),
             },
-            'keyword' => Cell::text((string) $row->keyword_title),
+            'keyword' => Cell::text(Words::start((string) $row->keyword_title, self::MOST_KEYWORD)),
         ] + ($row->sent_at === null ? [] : ['sent' => Cell::time(new DateTimeImmutable($row->sent_at))]);
 
         if (! $this->options->ready()) {
@@ -237,24 +246,25 @@ final readonly class Area implements DrawsPageParts, HasRowById, PluginArea
             return new Row($row->item_id, $cells, ['link']);
         }
 
-        return new Row($row->item_id, $cells, ['unlink'], ['link' => [self::LOOK => 'look again'] + self::numbered($close)]);
+        return new Row($row->item_id, $cells, ['unlink'], ['link' => [self::LOOK => 'look again'] + self::numbered($close, self::MOST_CHOICE)]);
     }
 
     /**
-     * Teme shows only the first 24 characters of a menu's choice, where two
-     * long keywords can look the same. The article's page lists them in full
-     * under the same numbers.
+     * The close keywords under their numbers. A menu has room for their last
+     * words only, which is where close ones differ; the article's page lists
+     * them in full under the same numbers.
      *
      * @param  list<array{id: string, title: string, status: string, exact: bool}>  $close
+     * @param  int|null  $most  the most characters of each, or null for all
      *
      * @return array<string, string> by the keyword's id
      */
-    private static function numbered(array $close): array
+    private static function numbered(array $close, ?int $most = null): array
     {
         $numbered = [];
 
         foreach (array_slice($close, 0, Row::MOST_CHOICES - 1) as $at => $keyword) {
-            $numbered[$keyword['id']] = ($at + 1).'. '.$keyword['title'];
+            $numbered[$keyword['id']] = ($at + 1).'. '.($most === null ? $keyword['title'] : Words::end($keyword['title'], $most));
         }
 
         return $numbered;

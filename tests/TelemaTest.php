@@ -446,6 +446,9 @@ it('offers the close keywords in an article’s menu, and links the one chosen',
         ->and($row['unavailable'])->toBe(['unlink'])
         ->and($this->plugin->area()->values('article', $item->id)['close'])->toBe("1. national parks in wyoming map\n2. national parks in wyoming fees");
 
+    // The menu shows how each keyword ends: they start alike.
+    expect(array_column($row['choices']['link'], 'label'))->toBe(['look again', '1. …in wyoming map', '2. …in wyoming fees']);
+
     ($this->choose)($item->id, 'link', 'k2');
     expect($this->telema->links)->toBe([$item->id => 'k2'])
         ->and($this->telema->keywords['k2']['status'])->toBe('inProgress')
@@ -453,6 +456,14 @@ it('offers the close keywords in an article’s menu, and links the one chosen',
 
     ($this->choose)($item->id, 'unlink');
     expect($this->telema->links)->toBe([]);
+});
+
+it('shortens a long title in the table, and gives it in full on the article’s page', function (): void {
+    ($this->connect)();
+    $item = $this->draft('National Parks in Wyoming: Fees and Best Times to Visit');
+
+    expect(($this->titles)())->toBe(['National Parks in Wyoming: Fees…'])
+        ->and($this->plugin->area()->values('article', $item->id)['article'])->toBe('National Parks in Wyoming: Fees and Best Times to Visit');
 });
 
 it('refuses a keyword that was not offered for the article', function (): void {

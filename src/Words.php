@@ -34,6 +34,34 @@ final class Words
         return trim(str_replace('-', ' ', rawurldecode(end($parts))));
     }
 
+    /** The text's first words, as many as fit. */
+    public static function start(string $text, int $most): string
+    {
+        $text = trim($text);
+
+        if (mb_strlen($text) <= $most) {
+            return $text;
+        }
+        $cut = mb_substr($text, 0, $most - 1);
+        $space = mb_strrpos($cut, ' ');
+
+        return rtrim($space === false ? $cut : mb_substr($cut, 0, $space), ' ,:;-').'…';
+    }
+
+    /** The text's last words, as many as fit. */
+    public static function end(string $text, int $most): string
+    {
+        $text = trim($text);
+
+        if (mb_strlen($text) <= $most) {
+            return $text;
+        }
+        $cut = mb_substr($text, 1 - $most);
+        $space = mb_strpos($cut, ' ');
+
+        return '…'.ltrim($space === false ? $cut : mb_substr($cut, $space));
+    }
+
     /** A keyword's status as Telema's screens name it. */
     public static function keyword(string $status): string
     {

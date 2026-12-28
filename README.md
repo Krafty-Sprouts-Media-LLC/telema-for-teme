@@ -29,7 +29,7 @@ A keyword moves only when its article changes. Saving a published article again 
 
 ## Requirements
 
-- Teme 2.4 or later, with its queue worker and scheduler running
+- Teme 4.4 or later, with its queue worker and scheduler running
 - Telema at an `https://` address your Teme server can reach
 - A site in Telema for each Teme site you connect
 
@@ -39,6 +39,8 @@ A keyword moves only when its article changes. Saving a published article again 
 2. Find **Telema** in the directory and install it.
 3. When it shows as installed, enable it and agree to what it asks for.
 
+Updating to 1.3.0 asks you to agree once more, because the plugin gained pages of its own. It does nothing until you do.
+
 To install from Git instead, use the address `https://github.com/Krafty-Sprouts-Media-LLC/telema-for-teme`, the package `krafty-sprouts/telema-for-teme` and the version `^1.0`.
 
 ## Connect it to Telema
@@ -46,7 +48,7 @@ To install from Git instead, use the address `https://github.com/Krafty-Sprouts-
 1. In Telema, open the site's **Settings › Connection** and choose **Direct connection**.
 2. Copy the Telema address and the project id. Press **Replace secret** and copy the secret, which is shown only once.
 3. In Teme, open the plugin's settings, enter all three, and agree to let the site connect to that address.
-4. Press **Check connection**. It names the site it reached in Telema.
+4. Open **Overview**. It names the site it reached in Telema. **Check connection** asks again.
 
 If WordPress is still connected to that site in Telema, leave it as it is until your Teme site has replaced the WordPress one.
 
@@ -60,7 +62,17 @@ If WordPress is still connected to that site in Telema, leave it as it is until 
 | Content types | Which content gets keywords. Posts, unless you change it |
 | Link by itself | Links an article when exactly one keyword matches its address or its title. On, unless you turn it off |
 
-The settings page also shows the last 20 updates sent to Telema, and what it answered.
+## Overview and Articles
+
+**Overview** says whether Telema answers, counts your articles, and lists the ten last sent.
+
+**Articles** lists every article the plugin has seen. Search it, or show only those with no keyword. From an article's menu:
+
+- **Link keyword: look again** looks for its keyword once more, such as after you added it in Telema.
+- **Link keyword: 1. …** links one of the closest keywords, when none is an exact match. **Open** lists them in full.
+- **Unlink** takes its keyword away. The keyword keeps its status.
+
+Only administrators can open these pages, until you give someone **Manage keywords in Telema**.
 
 ## Link a keyword by hand
 
@@ -70,7 +82,7 @@ When several keywords match, the panel lists them. Type the one you want in full
 
 ## Articles you already published
 
-**Link existing articles**, on the settings page, links every published article whose address or title matches one keyword. Telema gets the date each one was first published.
+**Link existing articles**, on Overview, links every published article whose address or title matches one keyword. Telema gets the date each one was first published.
 
 ## What it can access
 
@@ -90,7 +102,7 @@ Teme also lists a host called `telema.invalid`. It's a placeholder Teme requires
 |---|---|
 | "Telema refused the project id or secret" | Press **Replace secret** in Telema and save the new one in the plugin's settings. Anything waiting is then sent |
 | "The address answered, but it isn't Telema" | Enter only Telema's address, such as `https://telema.example.com` |
-| An article isn't linked | The last part of its address, or its title, must be the same as exactly one keyword that has no article yet. Link it by hand instead |
+| An article isn't linked | The last part of its address, or its title, must be the same as exactly one keyword that has no article yet. Choose a close one in its menu on **Articles**, or link it by hand in the editor |
 | Nothing is sent | Check that your site's queue worker and scheduler are running. **Tools › Jobs** shows what ran |
 
 ## Support

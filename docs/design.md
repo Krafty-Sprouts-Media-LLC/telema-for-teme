@@ -1,6 +1,6 @@
 # Telema for Teme: design
 
-Status: approved 18/12/2026. Updated 28/12/2026 for 1.2.0.
+Status: approved 18/12/2026. Updated 28/12/2026 for 1.3.0.
 
 ## What it's for
 
@@ -20,11 +20,16 @@ Settings, drawn by Teme:
 | Content types | Which types to link. Posts by default |
 | Link by itself | On by default. By address, then by title |
 
-Two buttons:
-- **Check connection** says which Telema project it reached, or what is wrong.
-- **Link existing articles** goes through the published articles and links each whose title matches a keyword.
+They stand in two sections, Connection and Linking. A banner shows while the connection isn't set up or Telema refuses the secret.
 
-Under them, the last 20 things sent and what Telema answered. A banner shows while the connection isn't set up or Telema refuses the secret.
+## Its pages
+
+- **Overview**, drawn from Teme's parts, because it changes with the connection: not connected, connected, not answering, refused. Then four figures, **Link existing articles** with its progress, and the ten articles last sent. **Check connection** asks Telema while the person waits, so the answer is there at once.
+- **Articles**, a table with search and a filter. Teme allows two actions of a plugin's own in a row's menu, so looking again and choosing a close keyword are one action with choices. It cuts a choice after 24 characters, so choices are numbered and show how each keyword ends; the article's page lists them in full.
+
+A page doesn't refresh itself, so progress is as of when it was opened. A run that has said nothing for ten minutes was cut off, and can be started again.
+
+The pages open for administrators. The permission names no role, so nobody else gets in without being given it. Teme asks for agreement when an update adds a permission, and pauses the plugin until then; a page can't be added without one.
 
 ## In the editor
 
@@ -66,7 +71,7 @@ A status goes out only when it differs from the last one sent, so saving a draft
 - **Sent for review.** Teme's own hook says when a review starts and when an article is returned. It also says when a review closes because the article was published or trashed; the plugin leaves those alone, because publishing has its own hook and the trash moves no keyword.
 - **Unlinked in Telema.** When Telema answers that an article isn't linked, for example because its keyword went to Trash, the plugin forgets the link.
 - **Asks for:** `content.read`, `jobs` and `http`. Its manifest also names `telema.invalid`, which can never be a real host, because Teme refuses `http` without a fixed one. The only host it can reach is the one the administrator agrees to.
-- **Keeps:** one table, `telema_links`, with the article's ID, the keyword's ID, title and status, the state to send, the state last sent, and the last error.
+- **Keeps:** `telema_state`, one row about the connection and the last run, and `telema_links`, with the article's ID, the keyword's ID, title and status, the state to send, the state last sent, and the last error.
 
 ## Known limits
 
