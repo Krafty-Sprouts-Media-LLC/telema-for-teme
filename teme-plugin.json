@@ -114,7 +114,7 @@
                 "key": "auto_link",
                 "type": "boolean",
                 "label": "Link by itself",
-                "description": "Link an article when exactly one keyword matches its title or its address.",
+                "description": "Link an article when exactly one keyword matches its address or its title.",
                 "default": true
             }
         ],
@@ -128,7 +128,7 @@
             {
                 "id": "link-existing",
                 "label": "Link existing articles",
-                "description": "Links published articles whose title or address matches one keyword, with the date each was first published.",
+                "description": "Links published articles whose address or title matches one keyword, with the date each was first published.",
                 "job": "link-existing"
             }
         ],

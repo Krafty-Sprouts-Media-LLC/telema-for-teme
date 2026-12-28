@@ -8,7 +8,7 @@ After updating, press Link existing articles again: it finds the articles 1.1.0 
 
 ### Fixed
 
-- An article whose headline is longer than its keyword is linked by its address, so "National Parks in Wyoming: Fees and Best Times to Visit" at `/national-parks-in-wyoming/` finds "national parks in wyoming" (#4).
+- Articles are matched to keywords by their address first, as in the WordPress plugin, and by title only when that finds nothing. "National Parks in Wyoming: Fees and Best Times to Visit" at `/national-parks-in-wyoming/` now finds "national parks in wyoming" (#4).
 
 ### Changed
 

@@ -18,7 +18,7 @@ Settings, drawn by Teme:
 | Project id | From the site's Settings, Connection in Telema |
 | Secret | Stored encrypted by Teme, never shown again |
 | Content types | Which types to link. Posts by default |
-| Link by itself | On by default. By title, then by address |
+| Link by itself | On by default. By address, then by title |
 
 Two buttons:
 - **Check connection** says which Telema project it reached, or what is wrong.

@@ -84,6 +84,15 @@ it('links an article by its address when its headline is longer than the keyword
         ->and($this->telema->sent('/status')[0]['url'])->toBe('https://example.com/travel/national-parks-in-wyoming/');
 });
 
+it('goes by the address when the title is another keyword’s', function (): void {
+    $item = $this->draft('Best hunting dogs');
+    ($this->connect)();
+    $this->telema->keyword('k1', 'best hunting dogs')->keyword('k2', 'hunting dogs for beginners');
+    ($this->live)($item, 'https://example.com/hunting-dogs-for-beginners/');
+
+    expect($this->telema->links)->toBe([$item->id => 'k2']);
+});
+
 it('looks for an address once, and never takes a keyword that only looks like it', function (): void {
     ($this->connect)();
     $this->telema->keyword('k1', 'national parks');

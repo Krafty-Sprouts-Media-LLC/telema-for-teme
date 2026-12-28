@@ -6,7 +6,7 @@ Telema for Teme links each article on your site to the keyword it was written fo
 
 ## Features
 
-- **Links by itself.** An article whose title matches one keyword is linked as soon as its draft is saved. One with a longer headline is linked when it's published, by its address.
+- **Links by itself.** A published article is linked to the keyword its address spells out, so its headline can say more. A draft has no address yet, so it's linked by its title.
 - **Links by hand.** A Telema panel in the editor shows the article's keyword and its status, and lets you link or unlink it.
 - **Follows the article.** The keyword moves as the article is drafted, reviewed, scheduled and published.
 - **Sends the address and date.** Telema shows where and when each article was published.
@@ -58,7 +58,7 @@ If WordPress is still connected to that site in Telema, leave it as it is until 
 | Project id | The site in Telema to connect to |
 | Secret | Signs the plugin in to Telema |
 | Content types | Which content gets keywords. Posts, unless you change it |
-| Link by itself | Links an article when exactly one keyword matches its title or its address. On, unless you turn it off |
+| Link by itself | Links an article when exactly one keyword matches its address or its title. On, unless you turn it off |
 
 The settings page also shows the last 20 updates sent to Telema, and what it answered.
 
@@ -70,7 +70,7 @@ When several keywords match, the panel lists them. Type the one you want in full
 
 ## Articles you already published
 
-**Link existing articles**, on the settings page, links every published article whose title or address matches one keyword. Telema gets the date each one was first published.
+**Link existing articles**, on the settings page, links every published article whose address or title matches one keyword. Telema gets the date each one was first published.
 
 ## What it can access
 
@@ -90,7 +90,7 @@ Teme also lists a host called `telema.invalid`. It's a placeholder Teme requires
 |---|---|
 | "Telema refused the project id or secret" | Press **Replace secret** in Telema and save the new one in the plugin's settings. Anything waiting is then sent |
 | "The address answered, but it isn't Telema" | Enter only Telema's address, such as `https://telema.example.com` |
-| An article isn't linked | Its title, or the last part of its address, must be the same as exactly one keyword that has no article yet. Link it by hand instead |
+| An article isn't linked | The last part of its address, or its title, must be the same as exactly one keyword that has no article yet. Link it by hand instead |
 | Nothing is sent | Check that your site's queue worker and scheduler are running. **Tools › Jobs** shows what ran |
 
 ## Support

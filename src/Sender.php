@@ -63,10 +63,10 @@ final readonly class Sender
         }
     }
 
-    /** Links the one keyword with the article's title, or else the one its address spells out. */
+    /** Links the one keyword the article's address spells out, or else the one with its title: a draft has no address yet. */
     private function findKeyword(string $itemId, string $title, ?string $url): bool
     {
-        if ($this->linkByTitle($itemId, $title) || $this->linkByAddress($itemId, $url)) {
+        if ($this->linkByAddress($itemId, $url) || $this->linkByTitle($itemId, $title)) {
             return true;
         }
         Links::tried($itemId, $title, $url);
@@ -94,7 +94,7 @@ final readonly class Sender
         return true;
     }
 
-    /** A headline is often longer than its keyword, while its address is the keyword itself. */
+    /** The address is the keyword itself, while the headline is often longer. */
     private function linkByAddress(string $itemId, ?string $url): bool
     {
         $words = Words::address($url);
