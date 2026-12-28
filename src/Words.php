@@ -26,6 +26,14 @@ final class Words
         };
     }
 
+    /** The words of an address's last part: /travel/national-parks-in-wyoming/ is "national parks in wyoming". */
+    public static function address(?string $url): string
+    {
+        $parts = explode('/', trim((string) parse_url((string) $url, PHP_URL_PATH), '/'));
+
+        return trim(str_replace('-', ' ', rawurldecode(end($parts))));
+    }
+
     /** A keyword's status as Telema's screens name it. */
     public static function keyword(string $status): string
     {

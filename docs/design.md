@@ -1,6 +1,6 @@
 # Telema for Teme: design
 
-Status: approved 18/12/2026. Updated 26/12/2026 for 1.1.0.
+Status: approved 18/12/2026. Updated 28/12/2026 for 1.2.0.
 
 ## What it's for
 
@@ -18,7 +18,7 @@ Settings, drawn by Teme:
 | Project id | From the site's Settings, Connection in Telema |
 | Secret | Stored encrypted by Teme, never shown again |
 | Content types | Which types to link. Posts by default |
-| Link by title | On by default |
+| Link by itself | On by default. By title, then by address |
 
 Two buttons:
 - **Check connection** says which Telema project it reached, or what is wrong.
@@ -48,6 +48,7 @@ The status is Telema's at the last exchange. A change made in Telema since then 
 | In Teme | To Telema | The keyword |
 |---|---|---|
 | A draft is saved, not linked yet | Link by title, when exactly one keyword has that title. Tried again only when the title changes | is linked, then set to match the article |
+| A draft is published, still not linked | Link by its address: the one keyword that is the words of its last part, such as `/national-parks-in-wyoming/` | is linked, then set to match the article |
 | An article is linked | Its current status | moves to match |
 | Sent for review | `REVIEW` | Pending |
 | Returned to draft, or unpublished | `DRAFT` | In Progress |

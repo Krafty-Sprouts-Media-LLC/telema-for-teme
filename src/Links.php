@@ -34,16 +34,17 @@ final class Links
     /**
      * Notes where an article is now. Answers whether there is something to
      * tell Telema: a linked article whose state or address changed, or, when
-     * linking by title, an unlinked one with a title not tried yet.
+     * articles link by themselves, an unlinked one with a title or an address
+     * not tried yet.
      */
-    public static function remember(ItemRef $item, string $state, bool $byTitle): bool
+    public static function remember(ItemRef $item, string $state, bool $byItself): bool
     {
-        return DB::transaction(function () use ($item, $state, $byTitle): bool {
+        return DB::transaction(function () use ($item, $state, $byItself): bool {
             $row = DB::table(self::TABLE)->where('item_id', $item->id)->lockForUpdate()->first();
             $title = mb_substr(trim($item->title), 0, 512);
             $waiting = $row !== null && $row->task_id !== null
                 ? $row->sent_state !== $state || $row->sent_url !== $item->url
-                : $byTitle && $title !== '' && ($row === null || $row->tried_title !== $title);
+                : $byItself && (self::newTitle($row, $title) || self::newAddress($row, $item->url));
 
             DB::table(self::TABLE)->updateOrInsert(['item_id' => $item->id], [
                 'title' => $title,
@@ -55,6 +56,17 @@ final class Links
 
             return $waiting;
         });
+    }
+
+    private static function newTitle(?stdClass $row, string $title): bool
+    {
+        return $title !== '' && ($row === null || $row->tried_title !== $title);
+    }
+
+    /** A draft has no address, so its first one is new. Not for an article someone unlinked. */
+    private static function newAddress(?stdClass $row, ?string $url): bool
+    {
+        return $url !== null && ($row === null || (! $row->kept_off && $row->tried_url !== $url));
     }
 
     /** The article is gone for good: what's left is to unlink it. */
@@ -78,6 +90,7 @@ final class Links
             'sent_state' => null,
             'sent_url' => null,
             'found' => null,
+            'kept_off' => false,
             'error' => null,
             'refused' => false,
         ]);
@@ -93,17 +106,19 @@ final class Links
             'sent_state' => null,
             'sent_url' => null,
             'tried_title' => DB::raw('title'),
+            'kept_off' => true,
             'waiting' => false,
             'error' => null,
             'refused' => false,
         ]);
     }
 
-    public static function tried(string $itemId, string $title): void
+    public static function tried(string $itemId, string $title, ?string $url): void
     {
-        self::change($itemId, ['tried_title' => $title, 'error' => null, 'refused' => false]);
-        // A title that changed meanwhile is still to be tried.
-        DB::table(self::TABLE)->where('item_id', $itemId)->where('title', $title)->update(['waiting' => false]);
+        self::change($itemId, ['tried_title' => $title, 'tried_url' => $url, 'error' => null, 'refused' => false]);
+        // A title or an address that changed meanwhile is still to be tried.
+        DB::table(self::TABLE)->where('item_id', $itemId)->where('title', $title)
+            ->whereRaw('url is not distinct from ?', [$url])->update(['waiting' => false]);
     }
 
     public static function sent(string $itemId, string $state, ?string $url, string $status): void

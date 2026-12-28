@@ -23,11 +23,11 @@ final readonly class Sender
      * Sends whatever Telema doesn't know yet, and keeps the answer. The
      * newest state is read here, so a burst of changes ends in the right one.
      *
-     * @param  bool|null  $byTitle  whether to look for a keyword with the article's title; null follows the setting
+     * @param  bool|null  $byItself  whether to look for the article's keyword; null follows the setting
      *
      * @throws TelemaAway|TelemaRefused after noting it on the article
      */
-    public function send(string $itemId, ?bool $byTitle = null): void
+    public function send(string $itemId, ?bool $byItself = null): void
     {
         $row = Links::get($itemId);
 
@@ -45,7 +45,7 @@ final readonly class Sender
                 return;
             }
 
-            if ($row->task_id === null && (! ($byTitle ?? $this->options->linksByTitle()) || ! $this->linkByTitle($itemId, $row->title))) {
+            if ($row->task_id === null && (! ($byItself ?? $this->options->linksByItself()) || ! $this->findKeyword($itemId, $row->title, $row->url))) {
                 return;
             }
 
@@ -63,6 +63,17 @@ final readonly class Sender
         }
     }
 
+    /** Links the one keyword with the article's title, or else the one its address spells out. */
+    private function findKeyword(string $itemId, string $title, ?string $url): bool
+    {
+        if ($this->linkByTitle($itemId, $title) || $this->linkByAddress($itemId, $url)) {
+            return true;
+        }
+        Links::tried($itemId, $title, $url);
+
+        return false;
+    }
+
     private function linkByTitle(string $itemId, string $title): bool
     {
         if ($title === '') {
@@ -73,14 +84,39 @@ final readonly class Sender
             $taskId = $this->telema->linkByTitle($itemId, $title);
         } catch (TelemaDeclined) {
             // No keyword, or more than one, has this title. Nothing to fix.
-            Links::tried($itemId, $title);
-
             return false;
         }
 
         // The answer holds only the keyword's id, so its own title is looked up.
         $same = array_values(array_filter($this->telema->search($title, unlinked: false), fn (array $k): bool => $k['id'] === $taskId));
         Links::linked($itemId, $taskId, $same[0]['title'] ?? $title, $same[0]['status'] ?? '');
+
+        return true;
+    }
+
+    /** A headline is often longer than its keyword, while its address is the keyword itself. */
+    private function linkByAddress(string $itemId, ?string $url): bool
+    {
+        $words = Words::address($url);
+
+        if ($words === '') {
+            return false;
+        }
+
+        // Only a keyword that is those very words, and only when no other is.
+        $same = array_values(array_filter($this->telema->search($words), fn (array $k): bool => $k['exact']));
+
+        if (count($same) !== 1) {
+            return false;
+        }
+
+        try {
+            $this->telema->link($itemId, $same[0]['id']);
+        } catch (TelemaDeclined) {
+            // Another article took it a moment ago.
+            return false;
+        }
+        Links::linked($itemId, $same[0]['id'], $same[0]['title'], $same[0]['status']);
 
         return true;
     }

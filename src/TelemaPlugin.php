@@ -121,7 +121,7 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
         if ($state === null || ! $this->options->covers($item->type) || ! $this->options->ready()) {
             return;
         }
-        if (Links::remember($item, $state, $this->options->linksByTitle())) {
+        if (Links::remember($item, $state, $this->options->linksByItself())) {
             $this->send($item->id);
         }
     }

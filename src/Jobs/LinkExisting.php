@@ -2,7 +2,7 @@
 
 /**
  * The settings page's Link existing articles: one page of published articles a run,
- * each linked when exactly one keyword has its title.
+ * each linked when exactly one keyword has its title or its address.
  *
  * @package TelemaForTeme
  *
@@ -51,7 +51,7 @@ final readonly class LinkExisting implements JobHandler
                 Links::remember($item, 'PUBLISHED', false);
 
                 try {
-                    $this->sender->send($item->id, byTitle: true);
+                    $this->sender->send($item->id, byItself: true);
                 } catch (TelemaAway|TelemaRefused $problem) {
                     throw JobFailed::permanently("{$problem->getMessage()} {$linked} linked so far; run it again to go on.");
                 }

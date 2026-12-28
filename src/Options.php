@@ -41,7 +41,7 @@ final readonly class Options
         return $this->address() !== '' && $this->project() !== '' && $this->secret() !== '';
     }
 
-    public function linksByTitle(): bool
+    public function linksByItself(): bool
     {
         return $this->settings->bool(self::GROUP, 'auto_link');
     }

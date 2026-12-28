@@ -2,6 +2,18 @@
 
 Dates are dd/MM/yyyy.
 
+## [1.2.0] - 28/12/2026
+
+After updating, press Link existing articles again: it finds the articles 1.1.0 missed.
+
+### Fixed
+
+- An article whose headline is longer than its keyword is linked by its address, so "National Parks in Wyoming: Fees and Best Times to Visit" at `/national-parks-in-wyoming/` finds "national parks in wyoming" (#4).
+
+### Changed
+
+- The setting Link by title is now called Link by itself.
+
 ## [1.1.0] - 26/12/2026
 
 Needs Teme 2.4 or later.
