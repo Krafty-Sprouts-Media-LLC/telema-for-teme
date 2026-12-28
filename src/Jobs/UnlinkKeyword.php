@@ -29,7 +29,7 @@ final readonly class UnlinkKeyword implements JobHandler
     {
         // Reading the draft is what checks that this person may change the article.
         $payload = $context->payload();
-        $itemId = $this->content->draft((string) ($payload['itemId'] ?? $payload['record'] ?? ''),$context->personId())->item->id;
+        $itemId = $this->content->draft((string) ($payload['itemId'] ?? $payload['record'] ?? ''), $context->personId())->item->id;
 
         try {
             $this->telema->unlink($itemId);

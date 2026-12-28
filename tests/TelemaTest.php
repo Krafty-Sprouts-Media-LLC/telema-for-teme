@@ -60,18 +60,18 @@ beforeEach(function (): void {
     // The plugin's page as Teme has it, for its administrator.
     $this->admin = $this->person('administrator');
     $this->area = fn (): object => app('App\\Domain\\Plugins\\Area\\PluginAreas')->find('telema')->data;
-    $this->context = fn (): AreaContext => new AreaContext($this->admin->id, 'en', 'UTC');
+    $this->context = fn (): AreaContext => new AreaContext((string) $this->admin->id, 'en', 'UTC');
     // What Overview says, as one text.
     $this->overview = fn (): string => json_encode(($this->area)()->parts('overview', ($this->context)()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     $this->press = function (string $action): FieldAnswer {
         $input = 'App\\Domain\\Plugins\\Operations\\Input\\PressPartButtonInput';
 
-        return app('App\\Domain\\Plugins\\Operations\\PressPartButton')->execute(new $input('telema', 'overview', $action, '', $this->admin->id));
+        return app('App\\Domain\\Plugins\\Operations\\PressPartButton')->execute(new $input('telema', 'overview', $action, '', (string) $this->admin->id));
     };
     // Chooses an action in an article's menu, as the Articles table does.
     $this->choose = function (string $id, string $action, ?string $choice = null, ?string $as = null): void {
         $input = 'App\\Domain\\Plugins\\Operations\\Input\\RunPluginActionInput';
-        app('App\\Domain\\Plugins\\Operations\\RunPluginAction')->execute(new $input('telema', $action, $as ?? $this->admin->id, 'plugin.telema.manage', $id, 'article', choice: $choice));
+        app('App\\Domain\\Plugins\\Operations\\RunPluginAction')->execute(new $input('telema', $action, $as ?? (string) $this->admin->id, 'plugin.telema.manage', $id, 'article', choice: $choice));
     };
     $this->titles = fn (string $search = '', array $filters = []): array => array_map(
         fn (Row $row): string => (string) $row->cells['article']->value,
@@ -482,10 +482,10 @@ it('opens for administrators, and for nobody else until they are given the permi
     $editor = $this->person('editor');
 
     foreach (['overview', 'articles', 'records/article/'.$item->id] as $page) {
-        $this->actingAs($user($this->admin->id))->get('/admin/plugin/telema/'.$page)->assertOk();
+        $this->actingAs($user((string) $this->admin->id))->get('/admin/plugin/telema/'.$page)->assertOk();
     }
-    $this->actingAs($user($editor->id))->get('/admin/plugin/telema/overview')->assertForbidden();
-    expect(fn () => ($this->choose)($item->id, 'unlink', as: $editor->id))->toThrow(AuthorizationException::class)
+    $this->actingAs($user((string) $editor->id))->get('/admin/plugin/telema/overview')->assertForbidden();
+    expect(fn () => ($this->choose)($item->id, 'unlink', as: (string) $editor->id))->toThrow(AuthorizationException::class)
         ->and($this->telema->links)->toBe([$item->id => 'k1']);
 });
 
