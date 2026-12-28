@@ -481,10 +481,13 @@ it('opens for administrators, and for nobody else until they are given the permi
     $user = fn (string $id): object => ('App\\Models\\User')::query()->findOrFail($id);
     $editor = $this->person('editor');
 
+    $this->actingAs($user((string) $editor->id))->get('/admin/plugin/telema/overview')->assertForbidden();
+    // A session is one person's, so the next one starts afresh.
+    $this->flushSession();
+
     foreach (['overview', 'articles', 'records/article/'.$item->id] as $page) {
         $this->actingAs($user((string) $this->admin->id))->get('/admin/plugin/telema/'.$page)->assertOk();
     }
-    $this->actingAs($user((string) $editor->id))->get('/admin/plugin/telema/overview')->assertForbidden();
     expect(fn () => ($this->choose)($item->id, 'unlink', as: (string) $editor->id))->toThrow(AuthorizationException::class)
         ->and($this->telema->links)->toBe([$item->id => 'k1']);
 });
