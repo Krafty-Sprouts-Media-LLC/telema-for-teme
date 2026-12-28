@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The plugin's table. The only class that uses Laravel's query builder.
+ * The plugin's table of articles. Only this class and State use Laravel's query builder.
  *
  * @package TelemaForTeme
  *
@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace KraftySprouts\Telema;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 use Teme\Contracts\Content\ItemRef;
@@ -113,8 +114,14 @@ final class Links
         ]);
     }
 
-    public static function tried(string $itemId, string $title, ?string $url): void
+    /**
+     * No keyword is exactly the article's address or title. Keeps the closest, to choose from.
+     *
+     * @param  list<array{id: string, title: string, status: string, exact: bool}>  $close
+     */
+    public static function tried(string $itemId, string $title, ?string $url, array $close = []): void
     {
+        self::offer($itemId, $close);
         self::change($itemId, ['tried_title' => $title, 'tried_url' => $url, 'error' => null, 'refused' => false]);
         // A title or an address that changed meanwhile is still to be tried.
         DB::table(self::TABLE)->where('item_id', $itemId)->where('title', $title)
@@ -143,7 +150,7 @@ final class Links
 
     public static function failed(string $itemId, string $why, bool $refused = false, bool $waits = true): void
     {
-        self::change($itemId, ['error' => mb_substr($why, 0, 300), 'refused' => $refused, 'waiting' => $waits, 'sent_at' => now()]);
+        self::change($itemId, ['error' => mb_substr($why, 0, 300), 'refused' => $refused, 'waiting' => $waits]);
     }
 
     /** @param  list<array{id: string, title: string, status: string, exact: bool}>  $keywords */
@@ -155,9 +162,58 @@ final class Links
     /** @return list<array{id: string, title: string, status: string, exact: bool}> */
     public static function found(string $itemId): array
     {
-        $found = self::get($itemId)->found ?? null;
+        $row = self::get($itemId);
 
-        return is_string($found) ? json_decode($found, true, 8, JSON_THROW_ON_ERROR) : [];
+        return $row === null ? [] : self::close($row);
+    }
+
+    /** @return list<array{id: string, title: string, status: string, exact: bool}> the keywords offered for an article with none */
+    public static function close(stdClass $row): array
+    {
+        return $row->task_id === null && is_string($row->found) ? json_decode($row->found, true, 8, JSON_THROW_ON_ERROR) : [];
+    }
+
+    /** @return array{linked: int, none: int, waiting: int, choose: int} */
+    public static function counts(): array
+    {
+        $row = DB::table(self::TABLE)->where('deleted', false)->selectRaw(
+            'count(task_id) as linked, '
+            .'count(*) filter (where task_id is null and found is null) as none, '
+            .'count(*) filter (where waiting) as waiting, '
+            .'count(*) filter (where task_id is null and found is not null) as choose',
+        )->first();
+
+        return [
+            'linked' => (int) ($row->linked ?? 0),
+            'none' => (int) ($row->none ?? 0),
+            'waiting' => (int) ($row->waiting ?? 0),
+            'choose' => (int) ($row->choose ?? 0),
+        ];
+    }
+
+    /**
+     * One page of the articles whose title or keyword holds these words, the
+     * last changed first.
+     *
+     * @param  string  $keyword  linked, none or choose; anything else means all
+     *
+     * @return array{list<stdClass>, int} the page, and how many there are in all
+     */
+    public static function page(string $search, string $keyword, int $page, int $perPage): array
+    {
+        $like = '%'.addcslashes(trim($search), '\\%_').'%';
+        $query = DB::table(self::TABLE)->where('deleted', false)
+            ->when(trim($search) !== '', fn (Builder $q) => $q->where(
+                fn (Builder $either) => $either->where('title', 'ilike', $like)->orWhere('keyword_title', 'ilike', $like),
+            ))
+            ->when($keyword === 'linked', fn (Builder $q) => $q->whereNotNull('task_id'))
+            ->when($keyword === 'none', fn (Builder $q) => $q->whereNull('task_id')->whereNull('found'))
+            ->when($keyword === 'choose', fn (Builder $q) => $q->whereNull('task_id')->whereNotNull('found'));
+
+        return [
+            array_values($query->clone()->orderByDesc('updated_at')->orderBy('item_id')->forPage($page, $perPage)->get()->all()),
+            $query->count(),
+        ];
     }
 
     /** @return list<string> articles with something to send, longest waiting first */
@@ -177,10 +233,10 @@ final class Links
         DB::table(self::TABLE)->where('refused', true)->update(['refused' => false, 'error' => null]);
     }
 
-    /** @return list<stdClass> the latest exchanges, newest first */
+    /** @return list<stdClass> the articles last sent, newest first */
     public static function latest(int $limit): array
     {
-        return array_values(DB::table(self::TABLE)->whereNotNull('sent_at')->orderByDesc('sent_at')->limit($limit)->get()->all());
+        return array_values(DB::table(self::TABLE)->where('deleted', false)->whereNotNull('sent_at')->orderByDesc('sent_at')->limit($limit)->get()->all());
     }
 
     /** @param  array<string, mixed>  $values */

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The settings page's Link existing articles: one page of published articles a run,
+ * Overview's Link existing articles: one page of published articles a run,
  * each linked when exactly one keyword has its title or its address.
  *
  * @package TelemaForTeme
@@ -16,6 +16,7 @@ namespace KraftySprouts\Telema\Jobs;
 use KraftySprouts\Telema\Links;
 use KraftySprouts\Telema\Options;
 use KraftySprouts\Telema\Sender;
+use KraftySprouts\Telema\State;
 use KraftySprouts\Telema\TelemaAway;
 use KraftySprouts\Telema\TelemaRefused;
 use Teme\Contracts\Content\ContentReader;
@@ -53,14 +54,18 @@ final readonly class LinkExisting implements JobHandler
                 try {
                     $this->sender->send($item->id, byItself: true);
                 } catch (TelemaAway|TelemaRefused $problem) {
+                    State::runEnded($problem->getMessage());
+
                     throw JobFailed::permanently("{$problem->getMessage()} {$linked} linked so far; run it again to go on.");
                 }
                 $linked += Links::isLinked($item->id) ? 1 : 0;
             }
-            $seen++;
+            State::runAt(++$seen, $linked);
         }
 
-        if ($page->next !== null) {
+        if ($page->next === null) {
+            State::runEnded();
+        } else {
             $this->jobs->queue('link-existing', ['after' => $page->next, 'seen' => $seen, 'linked' => $linked]);
         }
         $context->summary("Looked at {$seen} articles and linked {$linked}.".($page->next === null ? '' : ' Going on with the rest.'));

@@ -66,10 +66,13 @@ final readonly class Sender
     /** Links the one keyword the article's address spells out, or else the one with its title: a draft has no address yet. */
     private function findKeyword(string $itemId, string $title, ?string $url): bool
     {
-        if ($this->linkByAddress($itemId, $url) || $this->linkByTitle($itemId, $title)) {
+        $words = Words::address($url);
+        $byAddress = $words === '' ? [] : $this->telema->search($words);
+
+        if ($this->linkOne($itemId, $byAddress) || $this->linkByTitle($itemId, $title)) {
             return true;
         }
-        Links::tried($itemId, $title, $url);
+        Links::tried($itemId, $title, $url, $byAddress !== [] || $title === '' ? $byAddress : $this->telema->search($title));
 
         return false;
     }
@@ -94,17 +97,14 @@ final readonly class Sender
         return true;
     }
 
-    /** The address is the keyword itself, while the headline is often longer. */
-    private function linkByAddress(string $itemId, ?string $url): bool
+    /**
+     * Links the one keyword that is the address's very words, when no other is.
+     *
+     * @param  list<array{id: string, title: string, status: string, exact: bool}>  $found
+     */
+    private function linkOne(string $itemId, array $found): bool
     {
-        $words = Words::address($url);
-
-        if ($words === '') {
-            return false;
-        }
-
-        // Only a keyword that is those very words, and only when no other is.
-        $same = array_values(array_filter($this->telema->search($words), fn (array $k): bool => $k['exact']));
+        $same = array_values(array_filter($found, fn (array $k): bool => $k['exact']));
 
         if (count($same) !== 1) {
             return false;

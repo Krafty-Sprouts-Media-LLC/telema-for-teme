@@ -12,12 +12,14 @@ declare(strict_types=1);
 
 namespace KraftySprouts\Telema;
 
-use KraftySprouts\Telema\Jobs\CheckConnection;
+use KraftySprouts\Telema\Jobs\ChooseKeyword;
 use KraftySprouts\Telema\Jobs\LinkExisting;
 use KraftySprouts\Telema\Jobs\LinkKeyword;
 use KraftySprouts\Telema\Jobs\SendItem;
 use KraftySprouts\Telema\Jobs\SendWaiting;
 use KraftySprouts\Telema\Jobs\UnlinkKeyword;
+use Teme\Contracts\Admin\HasPluginArea;
+use Teme\Contracts\Admin\PluginArea;
 use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReader;
@@ -27,20 +29,20 @@ use Teme\Contracts\Content\ContentSaved;
 use Teme\Contracts\Content\ContentScheduled;
 use Teme\Contracts\Content\ContentUnpublished;
 use Teme\Contracts\Content\ItemRef;
+use Teme\Contracts\Content\PublishedCounter;
 use Teme\Contracts\Editor\HasEditorPanels;
 use Teme\Contracts\Hooks\Hooks;
 use Teme\Contracts\Http\OutboundHttp;
 use Teme\Contracts\Jobs\Jobs;
 use Teme\Contracts\Jobs\PluginHasJobs;
 use Teme\Contracts\Jobs\QueueOptions;
-use Teme\Contracts\Lists\HasPluginLists;
 use Teme\Contracts\Plugins\Plugin;
 use Teme\Contracts\Settings\SecretReader;
 use Teme\Contracts\Settings\SettingsChanged;
 use Teme\Contracts\Settings\SettingsReader;
 use Teme\Contracts\Status\ChecksStatus;
 
-final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasPluginLists, Plugin, PluginHasJobs
+final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasPluginArea, Plugin, PluginHasJobs
 {
     private Options $options;
 
@@ -49,6 +51,7 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
     public function __construct(
         private ContentReader $content,
         private Jobs $jobs,
+        private PublishedCounter $counter,
         OutboundHttp $http,
         SettingsReader $settings,
         SecretReader $secrets,
@@ -77,9 +80,13 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
             }
         });
         $hooks->on(SettingsChanged::class, function (SettingsChanged $e): void {
-            if ($e->group === Options::GROUP && $this->options->ready()) {
+            if ($e->group !== Options::GROUP) {
+                return;
+            }
+            State::forgetConnection();
+            if ($this->options->ready()) {
                 Links::clearRefused();
-                $this->jobs->queue('send-waiting', options: new QueueOptions(uniqueKey: 'waiting'));
+                $this->jobs->queue('send-waiting', ['ask' => true], options: new QueueOptions(uniqueKey: 'waiting'));
             }
         });
     }
@@ -93,7 +100,7 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
             'send-waiting' => new SendWaiting($this->telema, $this->options, $this->jobs),
             'link-keyword' => new LinkKeyword($this->telema, $sender, $this->content),
             'unlink-keyword' => new UnlinkKeyword($this->telema, $this->content),
-            'check-connection' => new CheckConnection($this->telema),
+            'choose-keyword' => new ChooseKeyword($this->telema, $sender, $this->content),
             'link-existing' => new LinkExisting($this->content, $sender, $this->options, $this->jobs),
         ];
     }
@@ -103,9 +110,9 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
         return ['keyword' => new Panel($this->options)];
     }
 
-    public function pluginLists(): array
+    public function pluginArea(): PluginArea
     {
-        return ['sent' => new SentList];
+        return new Area($this->telema, $this->options, $this->jobs, $this->counter);
     }
 
     public function statusChecks(): array

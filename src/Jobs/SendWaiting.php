@@ -31,7 +31,8 @@ final readonly class SendWaiting implements JobHandler
     {
         $waiting = Links::waiting(200);
 
-        if ($waiting === [] || ! $this->options->ready()) {
+        // New settings are tried even when nothing waits, so the plugin's page can say what they reach.
+        if (($waiting === [] && ($context->payload()['ask'] ?? false) !== true) || ! $this->options->ready()) {
             return;
         }
 

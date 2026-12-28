@@ -11,9 +11,16 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use KraftySprouts\Telema\Links;
+use KraftySprouts\Telema\State;
 use KraftySprouts\Telema\Tests\Support\FakeTelema;
+use Teme\Contracts\Admin\AreaContext;
+use Teme\Contracts\Admin\FieldAnswer;
+use Teme\Contracts\Admin\Row;
+use Teme\Contracts\Admin\TableQuery;
 use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReviewChanged;
@@ -50,14 +57,35 @@ beforeEach(function (): void {
         null,
     ));
     $this->row = fn (string $id): ?object => DB::table('telema_links')->where('item_id', $id)->first();
+    // The plugin's page as Teme has it, for its administrator.
+    $this->admin = $this->person('administrator');
+    $this->area = fn (): object => app('App\\Domain\\Plugins\\Area\\PluginAreas')->find('telema')->data;
+    $this->context = fn (): AreaContext => new AreaContext($this->admin->id, 'en', 'UTC');
+    // What Overview says, as one text.
+    $this->overview = fn (): string => json_encode(($this->area)()->parts('overview', ($this->context)()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    $this->press = function (string $action): FieldAnswer {
+        $input = 'App\\Domain\\Plugins\\Operations\\Input\\PressPartButtonInput';
+
+        return app('App\\Domain\\Plugins\\Operations\\PressPartButton')->execute(new $input('telema', 'overview', $action, '', $this->admin->id));
+    };
+    // Chooses an action in an article's menu, as the Articles table does.
+    $this->choose = function (string $id, string $action, ?string $choice = null, ?string $as = null): void {
+        $input = 'App\\Domain\\Plugins\\Operations\\Input\\RunPluginActionInput';
+        app('App\\Domain\\Plugins\\Operations\\RunPluginAction')->execute(new $input('telema', $action, $as ?? $this->admin->id, 'plugin.telema.manage', $id, 'article', choice: $choice));
+    };
+    $this->titles = fn (string $search = '', array $filters = []): array => array_map(
+        fn (Row $row): string => (string) $row->cells['article']->value,
+        ($this->area)()->rows('article', new TableQuery(1, 25, $search, $filters, null, 'asc'), ($this->context)())->rows,
+    );
 });
 
 it('sends nothing until it is connected, and says so', function (): void {
     $this->telema->keyword('k1', 'Elk season in Utah');
     $this->publish('Elk season in Utah');
 
-    expect($this->telema->calls)->toBe([])
-        ->and($this->plugin->runJob('check-connection')->state)->toBe('failed');
+    expect(($this->press)('check-connection')->good)->toBeFalse()
+        ->and($this->telema->calls)->toBe([])
+        ->and(($this->overview)())->toContain('Connect this site to Telema');
 });
 
 it('links a draft to the one keyword with its title, and marks it In Progress', function (): void {
@@ -326,10 +354,139 @@ it('links articles published before it was connected, with the date each was pub
 
 it('checks the connection', function (): void {
     ($this->connect)();
-    expect($this->plugin->runJob('check-connection'))->state->toBe('finished')->message->toContain('example.com');
+    expect(($this->press)('check-connection'))->good->toBeTrue()->text->toContain('example.com');
 
     $this->telema->notTelema = true;
-    expect($this->plugin->runJob('check-connection'))->state->toBe('failed')->message->toContain('isn’t Telema');
+    expect(($this->press)('check-connection'))->good->toBeFalse()->text->toContain('isn’t Telema');
+});
+
+it('says on Overview which project it reaches, as soon as it is connected', function (): void {
+    ($this->connect)();
+
+    expect(($this->overview)())->toContain('Connected to example.com', 'Telema last answered', 'Nothing has been sent yet.');
+});
+
+it('says when Telema is away and how much waits, and sends it on Try now', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    $this->telema->away = true;
+    Links::remember($item, 'PUBLISHED', true);
+    $this->plugin->runJob('send-item', ['itemId' => $item->id]);
+    expect(($this->overview)())->toContain('Telema isn’t answering', '1 change is waiting', 'Try now')
+        ->and(($this->press)('try-now')->good)->toBeFalse();
+
+    $this->telema->away = false;
+    expect(($this->press)('try-now')->good)->toBeTrue()
+        ->and($this->telema->keywords['k1']['status'])->toBe('published')
+        ->and(($this->overview)())->toContain('Connected to example.com');
+});
+
+it('says when Telema refuses the connection', function (): void {
+    ($this->connect)(['secret' => 'wrong']);
+
+    expect(($this->overview)())->toContain('Telema refused the connection');
+});
+
+it('links existing articles from Overview, and says how it went', function (): void {
+    $one = $this->publish('Elk season in Utah');
+    $this->publish('Nothing like it');
+    ($this->connect)(['auto_link' => false]);
+    $this->telema->keyword('k1', 'Elk season in Utah');
+
+    expect(($this->press)('link-existing')->good)->toBeTrue()
+        ->and($this->telema->links)->toBe([$one->id => 'k1'])
+        ->and(($this->overview)())->toContain('Last time it looked at 2 and linked 1.');
+});
+
+it('shows how far linking has come, and starts it only once', function (): void {
+    ($this->connect)();
+    State::runStarted(140);
+    State::runAt(60, 12);
+    expect(($this->overview)())->toContain('60 of 140 looked at')->not->toContain('Link articles')
+        ->and(($this->press)('link-existing')->good)->toBeFalse();
+
+    // Cut off without a word: it can be started again.
+    $this->travel(11)->minutes();
+    expect(($this->overview)())->toContain('Link articles');
+});
+
+it('says why linking existing articles stopped', function (): void {
+    $this->publish('Elk season in Utah');
+    ($this->connect)(['auto_link' => false]);
+    $this->telema->away = true;
+    expect($this->plugin->runJob('link-existing')->state)->toBe('failed')
+        ->and(($this->overview)())->toContain('Last time it stopped: Telema didn’t answer.');
+});
+
+it('counts the articles, and lists them by search and by filter', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah')->keyword('k2', 'Bear season in Maine and Vermont');
+    $this->draft('Elk season in Utah');
+    $this->draft('Bear season in Maine');
+    $this->draft('Nothing like it');
+    $figures = array_map(fn (array $f): mixed => $f['value'], $this->plugin->area()->figures('overview', 'totals'));
+
+    expect($figures)->toBe(['linked' => 1, 'none' => 1, 'waiting' => 0, 'choose' => 1])
+        ->and($this->plugin->area()->rows('article')['total'])->toBe(3)
+        ->and(($this->titles)('SEASON'))->toEqualCanonicalizing(['Elk season in Utah', 'Bear season in Maine'])
+        ->and(($this->titles)('100%'))->toBe([])
+        ->and(($this->titles)('', ['keyword' => 'linked']))->toBe(['Elk season in Utah'])
+        ->and(($this->titles)('', ['keyword' => 'none']))->toBe(['Nothing like it'])
+        ->and(($this->titles)('', ['keyword' => 'choose']))->toBe(['Bear season in Maine'])
+        ->and(array_column($this->plugin->area()->rows('sent')['rows'], 'id'))->toHaveCount(1);
+});
+
+it('offers the close keywords in an article’s menu, and links the one chosen', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'national parks in wyoming map')->keyword('k2', 'national parks in wyoming fees');
+    $item = $this->draft('National parks in Wyoming');
+    $row = $this->plugin->area()->rows('article')['rows'][0];
+    expect($row['cells']['status']['value'])->toBe('Choose a keyword')
+        ->and($row['unavailable'])->toBe(['unlink'])
+        ->and($this->plugin->area()->values('article', $item->id)['close'])->toBe("1. national parks in wyoming map\n2. national parks in wyoming fees");
+
+    ($this->choose)($item->id, 'link', 'k2');
+    expect($this->telema->links)->toBe([$item->id => 'k2'])
+        ->and($this->telema->keywords['k2']['status'])->toBe('inProgress')
+        ->and($this->plugin->area()->rows('article')['rows'][0]['unavailable'])->toBe(['link']);
+
+    ($this->choose)($item->id, 'unlink');
+    expect($this->telema->links)->toBe([]);
+});
+
+it('refuses a keyword that was not offered for the article', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k9', 'Something else');
+    $item = $this->draft('National parks in Wyoming');
+
+    expect(fn () => ($this->choose)($item->id, 'link', 'k9'))->toThrow(ValidationException::class)
+        ->and($this->plugin->runJob('choose-keyword', ['record' => $item->id, 'choice' => 'k9'])->state)->toBe('failed')
+        ->and($this->telema->links)->toBe([]);
+});
+
+it('looks for an article’s keyword again when asked', function (): void {
+    ($this->connect)();
+    $item = $this->draft('National parks in Wyoming');
+    $this->telema->keyword('k1', 'national parks in wyoming');
+    ($this->choose)($item->id, 'link', 'look');
+
+    expect($this->telema->links)->toBe([$item->id => 'k1']);
+});
+
+it('opens for administrators, and for nobody else until they are given the permission', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+    $user = fn (string $id): object => ('App\\Models\\User')::query()->findOrFail($id);
+    $editor = $this->person('editor');
+
+    foreach (['overview', 'articles', 'records/article/'.$item->id] as $page) {
+        $this->actingAs($user($this->admin->id))->get('/admin/plugin/telema/'.$page)->assertOk();
+    }
+    $this->actingAs($user($editor->id))->get('/admin/plugin/telema/overview')->assertForbidden();
+    expect(fn () => ($this->choose)($item->id, 'unlink', as: $editor->id))->toThrow(AuthorizationException::class)
+        ->and($this->telema->links)->toBe([$item->id => 'k1']);
 });
 
 it('never stores or sends the secret anywhere but the header', function (): void {

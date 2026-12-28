@@ -29,7 +29,14 @@ final readonly class Telema
     {
         $project = $this->call('GET', '/health')['project'] ?? null;
 
-        return is_array($project) && is_string($project['name'] ?? null) ? $project['name'] : throw $this->notTelema();
+        if (! is_array($project) || ! is_string($project['name'] ?? null)) {
+            State::went(State::REFUSED);
+
+            throw $this->notTelema();
+        }
+        State::project($project['name']);
+
+        return $project['name'];
     }
 
     /** @return list<array{id: string, title: string, status: string, exact: bool}> */
@@ -88,11 +95,40 @@ final readonly class Telema
     }
 
     /**
+     * Asks Telema, and notes for the plugin's page how that went.
+     *
      * @param  array<string, string>  $body
      *
      * @return array<string, mixed>
      */
     private function call(string $method, string $path, array $body = [], bool $mayDecline = false): array
+    {
+        try {
+            $answer = $this->ask($method, $path, $body, $mayDecline);
+        } catch (TelemaAway $away) {
+            State::went(State::AWAY);
+
+            throw $away;
+        } catch (TelemaRefused $refused) {
+            State::went(State::REFUSED);
+
+            throw $refused;
+        } catch (TelemaDeclined $declined) {
+            State::went(State::ANSWERED);
+
+            throw $declined;
+        }
+        State::went(State::ANSWERED);
+
+        return $answer;
+    }
+
+    /**
+     * @param  array<string, string>  $body
+     *
+     * @return array<string, mixed>
+     */
+    private function ask(string $method, string $path, array $body, bool $mayDecline): array
     {
         if (! $this->options->ready()) {
             throw new TelemaRefused('Telema isn’t connected yet. Add its address, project id and secret in the settings.');

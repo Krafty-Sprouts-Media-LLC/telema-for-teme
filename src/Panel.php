@@ -61,7 +61,7 @@ final readonly class Panel implements EditorPanel
         }
 
         return new PanelView(
-            'More than one keyword could be meant. Type one in full, then Link.',
+            count($found) === 1 ? 'One keyword is close. Type it in full, then Link.' : 'More than one keyword could be meant. Type one in full, then Link.',
             'info',
             rows: array_map(fn (array $k): PanelRow => new PanelRow(
                 self::short($k['title'], PanelRow::MOST_LABEL),

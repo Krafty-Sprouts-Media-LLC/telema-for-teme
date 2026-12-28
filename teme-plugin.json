@@ -4,9 +4,9 @@
     "code": "telema",
     "label": "Telema",
     "description": "Links each article to its keyword in Telema, and keeps the keyword's status, address and published date up to date.",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "requires": {
-        "teme": "^1.27"
+        "teme": "^1.39"
     },
     "plugin": "KraftySprouts\\Telema\\TelemaPlugin",
     "license": "GPL-2.0-or-later",
@@ -54,8 +54,8 @@
             "tries": 1
         },
         {
-            "key": "check-connection",
-            "label": "Check the connection to Telema",
+            "key": "choose-keyword",
+            "label": "Link the chosen keyword",
             "tries": 1
         },
         {
@@ -73,12 +73,150 @@
     ],
     "owns": {
         "tables": [
-            "telema_links"
+            "telema_links",
+            "telema_state"
         ]
     },
     "contributes": {
+        "permissions": [
+            {
+                "id": "manage",
+                "label": "Manage keywords in Telema",
+                "description": "See which articles are linked to a keyword, and link or unlink them.",
+                "roles": []
+            }
+        ],
+        "area": {
+            "label": "Telema",
+            "description": "Keeps each article's keyword in Telema up to date.",
+            "permission": "manage",
+            "menu": "content",
+            "icon": "link",
+            "pages": [
+                {
+                    "id": "overview",
+                    "label": "Overview",
+                    "parts": "plugin",
+                    "blocks": [
+                        {
+                            "type": "figures",
+                            "id": "totals",
+                            "period": false,
+                            "items": [
+                                {"id": "linked", "label": "Linked", "format": "number"},
+                                {"id": "none", "label": "No keyword", "format": "number"},
+                                {"id": "waiting", "label": "Waiting to be sent", "format": "number"},
+                                {"id": "choose", "label": "Need a keyword chosen", "format": "number"}
+                            ]
+                        },
+                        {
+                            "type": "table",
+                            "id": "latest",
+                            "record": "sent",
+                            "add": false,
+                            "perPage": 10,
+                            "columns": [
+                                {"id": "article", "label": "Article", "kind": "text"},
+                                {"id": "status", "label": "In Telema", "kind": "badge"},
+                                {"id": "keyword", "label": "Keyword", "kind": "text"},
+                                {"id": "sent", "label": "Last sent", "kind": "time"}
+                            ],
+                            "rowActions": ["edit"]
+                        }
+                    ]
+                },
+                {
+                    "id": "articles",
+                    "label": "Articles",
+                    "blocks": [
+                        {
+                            "type": "table",
+                            "id": "articles",
+                            "record": "article",
+                            "add": false,
+                            "perPage": 25,
+                            "search": true,
+                            "filters": [
+                                {
+                                    "id": "keyword",
+                                    "label": "Keyword",
+                                    "options": {
+                                        "linked": "Linked",
+                                        "none": "No keyword",
+                                        "choose": "Need a keyword chosen"
+                                    }
+                                }
+                            ],
+                            "columns": [
+                                {"id": "article", "label": "Article", "kind": "text"},
+                                {"id": "status", "label": "In Telema", "kind": "badge"},
+                                {"id": "keyword", "label": "Keyword", "kind": "text"},
+                                {"id": "sent", "label": "Last sent", "kind": "time"}
+                            ],
+                            "rowActions": ["edit", "link", "unlink"]
+                        }
+                    ]
+                }
+            ],
+            "records": [
+                {
+                    "id": "article",
+                    "label": "Article",
+                    "plural": "Articles",
+                    "readOnly": true,
+                    "item": true,
+                    "titleField": "article",
+                    "sections": [
+                        {
+                            "id": "keyword",
+                            "label": "Keyword",
+                            "fields": [
+                                {"key": "article", "type": "text", "label": "Article"},
+                                {"key": "address", "type": "text", "label": "Address"},
+                                {"key": "keyword", "type": "text", "label": "Keyword"},
+                                {"key": "status", "type": "text", "label": "In Telema"},
+                                {"key": "close", "type": "textarea", "label": "Close keywords"},
+                                {"key": "problem", "type": "text", "label": "Problem"}
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "sent",
+                    "label": "Article",
+                    "plural": "Articles last sent",
+                    "readOnly": true,
+                    "item": true,
+                    "titleField": "article",
+                    "sections": [
+                        {
+                            "id": "keyword",
+                            "label": "Keyword",
+                            "fields": [
+                                {"key": "article", "type": "text", "label": "Article"},
+                                {"key": "address", "type": "text", "label": "Address"},
+                                {"key": "keyword", "type": "text", "label": "Keyword"},
+                                {"key": "status", "type": "text", "label": "In Telema"},
+                                {"key": "problem", "type": "text", "label": "Problem"}
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "settingsSections": [
+            {
+                "id": "connection",
+                "label": "Connection"
+            },
+            {
+                "id": "linking",
+                "label": "Linking"
+            }
+        ],
         "settings": [
             {
+                "section": "connection",
                 "key": "telema_url",
                 "type": "url",
                 "label": "Telema address",
@@ -87,6 +225,7 @@
                 "default": ""
             },
             {
+                "section": "connection",
                 "key": "project_id",
                 "type": "text",
                 "label": "Project id",
@@ -95,12 +234,14 @@
                 "default": ""
             },
             {
+                "section": "connection",
                 "key": "secret",
                 "type": "secret",
                 "label": "Secret",
                 "description": "Press Replace secret on the same page in Telema, and paste it here. Telema shows it once."
             },
             {
+                "section": "linking",
                 "key": "types",
                 "type": "type",
                 "multiple": true,
@@ -111,6 +252,7 @@
                 ]
             },
             {
+                "section": "linking",
                 "key": "auto_link",
                 "type": "boolean",
                 "label": "Link by itself",
@@ -120,50 +262,24 @@
         ],
         "actions": [
             {
-                "id": "check-connection",
-                "label": "Check connection",
-                "description": "Asks Telema which project this site is connected to.",
-                "job": "check-connection"
+                "id": "link",
+                "label": "Link keyword",
+                "job": "choose-keyword",
+                "row": true,
+                "queued": "Linking",
+                "icon": "link"
             },
             {
-                "id": "link-existing",
-                "label": "Link existing articles",
-                "description": "Links published articles whose address or title matches one keyword, with the date each was first published.",
-                "job": "link-existing"
-            }
-        ],
-        "lists": [
-            {
-                "id": "sent",
-                "label": "Last sent to Telema",
-                "rows": 20,
-                "columns": [
-                    {
-                        "id": "article",
-                        "label": "Article",
-                        "kind": "text"
-                    },
-                    {
-                        "id": "keyword",
-                        "label": "Keyword",
-                        "kind": "text"
-                    },
-                    {
-                        "id": "status",
-                        "label": "Status",
-                        "kind": "badge"
-                    },
-                    {
-                        "id": "when",
-                        "label": "When",
-                        "kind": "text"
-                    },
-                    {
-                        "id": "answer",
-                        "label": "Answer",
-                        "kind": "text"
-                    }
-                ]
+                "id": "unlink",
+                "label": "Unlink",
+                "job": "unlink-keyword",
+                "row": true,
+                "queued": "Unlinking",
+                "confirm": {
+                    "title": "Unlink this keyword?",
+                    "text": "It keeps its status in Telema.",
+                    "button": "Unlink"
+                }
             }
         ],
         "editorPanels": [

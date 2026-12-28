@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The panel's Unlink.
+ * Unlink, in the editor's panel and in the Articles table.
  *
  * @package TelemaForTeme
  *
@@ -28,7 +28,8 @@ final readonly class UnlinkKeyword implements JobHandler
     public function handle(JobContext $context): void
     {
         // Reading the draft is what checks that this person may change the article.
-        $itemId = $this->content->draft((string) ($context->payload()['itemId'] ?? ''), $context->personId())->item->id;
+        $payload = $context->payload();
+        $itemId = $this->content->draft((string) ($payload['itemId'] ?? $payload['record'] ?? ''),$context->personId())->item->id;
 
         try {
             $this->telema->unlink($itemId);
