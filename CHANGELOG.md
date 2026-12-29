@@ -2,7 +2,7 @@
 
 Dates are dd/MM/yyyy.
 
-## [1.4.0] - Unreleased
+## [1.4.0] - 29/12/2026
 
 **After updating, open Plugins and agree to the update.** The new pane runs a script of the plugin's own in the admin, so Teme asks once, and nothing is linked or sent until someone agrees.
 
