@@ -4,7 +4,7 @@
     "code": "telema",
     "label": "Telema",
     "description": "Links each article to its keyword in Telema, and keeps the keyword's status, address and published date up to date.",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "requires": {
         "teme": "^1.39"
     },
@@ -12,7 +12,9 @@
     "license": "GPL-2.0-or-later",
     "author": "Krafty Sprouts Media, LLC",
     "homepage": "https://github.com/Krafty-Sprouts-Media-LLC/telema-for-teme",
+    "adminApi": 1,
     "capabilities": [
+        "admin.code",
         "content.read",
         "http",
         "jobs"
@@ -41,11 +43,6 @@
         {
             "key": "send-waiting",
             "label": "Send what Telema missed",
-            "tries": 1
-        },
-        {
-            "key": "link-keyword",
-            "label": "Link a keyword",
             "tries": 1
         },
         {
@@ -282,36 +279,14 @@
                 }
             }
         ],
-        "editorPanels": [
+        "pages": [
             {
                 "id": "keyword",
-                "label": "Telema",
-                "description": "The keyword this article is for.",
+                "label": "Keyword",
                 "icon": "link",
-                "types": [
-                    "post",
-                    "page"
-                ],
-                "actions": [
-                    {
-                        "id": "link",
-                        "label": "Link",
-                        "job": "link-keyword",
-                        "fields": [
-                            {
-                                "key": "words",
-                                "type": "text",
-                                "label": "Keyword (empty uses the title)"
-                            }
-                        ]
-                    },
-                    {
-                        "id": "unlink",
-                        "label": "Unlink",
-                        "job": "unlink-keyword",
-                        "confirm": "Unlink this keyword? It keeps its status in Telema."
-                    }
-                ]
+                "place": "editor",
+                "entry": "dist/keyword.js",
+                "style": "dist/keyword.css"
             }
         ]
     },

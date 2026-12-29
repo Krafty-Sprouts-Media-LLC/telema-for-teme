@@ -14,11 +14,12 @@ namespace KraftySprouts\Telema;
 
 use KraftySprouts\Telema\Jobs\ChooseKeyword;
 use KraftySprouts\Telema\Jobs\LinkExisting;
-use KraftySprouts\Telema\Jobs\LinkKeyword;
 use KraftySprouts\Telema\Jobs\SendItem;
 use KraftySprouts\Telema\Jobs\SendWaiting;
 use KraftySprouts\Telema\Jobs\UnlinkKeyword;
 use Teme\Contracts\Admin\HasPluginArea;
+use Teme\Contracts\Admin\HasPluginPages;
+use Teme\Contracts\Admin\PageRequest;
 use Teme\Contracts\Admin\PluginArea;
 use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
@@ -30,19 +31,19 @@ use Teme\Contracts\Content\ContentScheduled;
 use Teme\Contracts\Content\ContentUnpublished;
 use Teme\Contracts\Content\ItemRef;
 use Teme\Contracts\Content\PublishedCounter;
-use Teme\Contracts\Editor\HasEditorPanels;
 use Teme\Contracts\Hooks\Hooks;
 use Teme\Contracts\Http\OutboundHttp;
 use Teme\Contracts\Jobs\Jobs;
 use Teme\Contracts\Jobs\PluginHasJobs;
 use Teme\Contracts\Jobs\QueueOptions;
+use Teme\Contracts\Plugins\ActionAnswer;
 use Teme\Contracts\Plugins\Plugin;
 use Teme\Contracts\Settings\SecretReader;
 use Teme\Contracts\Settings\SettingsChanged;
 use Teme\Contracts\Settings\SettingsReader;
 use Teme\Contracts\Status\ChecksStatus;
 
-final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasPluginArea, Plugin, PluginHasJobs
+final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPluginPages, Plugin, PluginHasJobs
 {
     private Options $options;
 
@@ -98,16 +99,26 @@ final readonly class TelemaPlugin implements ChecksStatus, HasEditorPanels, HasP
         return [
             'send-item' => new SendItem($sender, $this->jobs),
             'send-waiting' => new SendWaiting($this->telema, $this->options, $this->jobs),
-            'link-keyword' => new LinkKeyword($this->telema, $sender, $this->content),
             'unlink-keyword' => new UnlinkKeyword($this->telema, $this->content),
             'choose-keyword' => new ChooseKeyword($this->telema, $sender, $this->content),
             'link-existing' => new LinkExisting($this->content, $sender, $this->options, $this->jobs),
         ];
     }
 
-    public function editorPanels(): array
+    /** The one page is the editor's Keyword pane. */
+    public function pageProps(string $page, PageRequest $request): array
     {
-        return ['keyword' => new Panel($this->options)];
+        return $page === Pane::PAGE ? $this->pane()->props($request) : [];
+    }
+
+    public function pageAct(string $page, string $action, array $input, PageRequest $request): ActionAnswer
+    {
+        return $page === Pane::PAGE ? $this->pane()->act($action, $input, $request) : ActionAnswer::refused('That page doesn’t exist.');
+    }
+
+    private function pane(): Pane
+    {
+        return new Pane($this->telema, $this->options, $this->content, $this->jobs);
     }
 
     public function pluginArea(): PluginArea

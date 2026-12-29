@@ -37,6 +37,9 @@ final class FakeTelema
 
     public bool $notTelema = false;
 
+    /** Away for statuses only: it linked, then went. */
+    public bool $statusAway = false;
+
     public function __construct()
     {
         Http::fake(fn (Request $request): PromiseInterface => $this->answer($request));
@@ -64,7 +67,7 @@ final class FakeTelema
         $body = $request->method() === 'POST' ? (array) $request->data() : [];
         $this->calls[] = ['path' => $path, 'body' => $body];
 
-        if ($this->away) {
+        if ($this->away || ($this->statusAway && $path === '/status')) {
             return Http::response('Bad gateway', 502);
         }
         if ($this->notTelema) {

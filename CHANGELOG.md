@@ -2,6 +2,18 @@
 
 Dates are dd/MM/yyyy.
 
+## [1.4.0] - Unreleased
+
+**After updating, open Plugins and agree to the update.** The new pane runs a script of the plugin's own in the admin, so Teme asks once, and nothing is linked or sent until someone agrees.
+
+### Changed
+
+- The editor has a new Keyword pane in place of the Telema panel. It says plainly whether the article is linked. When it isn't, it lists the closest keywords, with the article's address first, each with a Link button, and finds others as you type. When it is, it shows the keyword, its status and when it was last sent, with Unlink (#7).
+
+### Fixed
+
+- Linking by hand looks at the article's address too, not only its headline (#7).
+
 ## [1.3.0] - 29/12/2026
 
 Needs Teme 4.4 or later. **After updating, open Plugins and agree to the update.** Telema now has pages of its own, so Teme asks once, and nothing is linked or sent until someone agrees.
