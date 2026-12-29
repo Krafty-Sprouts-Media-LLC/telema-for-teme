@@ -75,10 +75,16 @@ beforeEach(function (): void {
         $input = 'App\\Domain\\Plugins\\Operations\\Input\\RunPluginActionInput';
         app('App\\Domain\\Plugins\\Operations\\RunPluginAction')->execute(new $input('telema', $action, $as ?? (string) $this->admin->id, 'plugin.telema.manage', $id, 'article', choice: $choice));
     };
-    // The editor's Keyword pane on an article, as its script asks for it.
-    $this->pane = fn (string $id): array => app('App\\Domain\\Plugins\\Pages\\PluginPages')->running('telema')->pageProps('keyword', new PageRequest((string) $this->admin->id, 'en', ['item' => $id]));
+    // The editor's Keyword pane on an article, as its script asks for it: signed in, as in a browser.
+    $this->signedIn = fn (string $id) => $this->actingAs(('App\\Models\\User')::query()->findOrFail($id));
+    $this->pane = function (string $id): array {
+        ($this->signedIn)((string) $this->admin->id);
+
+        return app('App\\Domain\\Plugins\\Pages\\PluginPages')->running('telema')->pageProps('keyword', new PageRequest((string) $this->admin->id, 'en', ['item' => $id]));
+    };
     $this->do = function (string $id, string $action, array $input = [], ?string $as = null): ActionAnswer {
         $given = 'App\\Domain\\Plugins\\Operations\\Input\\RunPluginPageActionInput';
+        ($this->signedIn)($as ?? (string) $this->admin->id);
 
         return app('App\\Domain\\Plugins\\Operations\\RunPluginPageAction')->execute(new $given(code: 'telema', page: 'keyword', action: $action, input: $input, actorId: $as ?? (string) $this->admin->id, itemId: $id));
     };
