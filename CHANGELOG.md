@@ -21,6 +21,7 @@ Needs Teme 4.4 or later. **After updating, open Plugins and agree to the update.
 ### Fixed
 
 - "Last sent" no longer changes when sending failed.
+- Link existing articles leaves an article alone when somebody unlinked it (#6).
 
 ## [1.2.0] - 28/12/2026
 

@@ -48,7 +48,7 @@ final readonly class LinkExisting implements JobHandler
         foreach ($page->items as $done => $item) {
             $context->progress($done, count($page->items), $item->title);
 
-            if (! Links::isLinked($item->id)) {
+            if (! Links::isLinked($item->id) && ! Links::isKeptOff($item->id)) {
                 Links::remember($item, 'PUBLISHED', false);
 
                 try {

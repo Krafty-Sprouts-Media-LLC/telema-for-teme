@@ -352,6 +352,18 @@ it('links articles published before it was connected, with the date each was pub
         ->and($this->telema->sent('/status')[0]['url'])->toBe($one->url);
 });
 
+it('leaves an article alone that somebody unlinked, until they ask for its keyword', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->publish('Elk season in Utah');
+    ($this->choose)($item->id, 'unlink');
+    ($this->press)('link-existing');
+    expect($this->telema->links)->toBe([]);
+
+    ($this->choose)($item->id, 'link', 'look');
+    expect($this->telema->links)->toBe([$item->id => 'k1']);
+});
+
 it('checks the connection', function (): void {
     ($this->connect)();
     expect(($this->press)('check-connection'))->good->toBeTrue()->text->toContain('example.com');

@@ -32,6 +32,12 @@ final class Links
         return (self::get($itemId)->task_id ?? null) !== null;
     }
 
+    /** Whether somebody took its keyword away, so that only they or a new title bring one back. */
+    public static function isKeptOff(string $itemId): bool
+    {
+        return (bool) (self::get($itemId)->kept_off ?? false);
+    }
+
     /**
      * Notes where an article is now. Answers whether there is something to
      * tell Telema: a linked article whose state or address changed, or, when
