@@ -2,7 +2,7 @@
 
 Dates are dd/MM/yyyy.
 
-## [1.3.0] - Unreleased
+## [1.3.0] - 29/12/2026
 
 Needs Teme 4.4 or later. **After updating, open Plugins and agree to the update.** Telema now has pages of its own, so Teme asks once, and nothing is linked or sent until someone agrees.
 
