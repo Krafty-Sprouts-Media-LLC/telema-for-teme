@@ -33,25 +33,29 @@ function Keywords({ list, label, busy, onLink }) {
         list.map((keyword) =>
             h(
                 'li',
-                { key: keyword.id, className: 'telema-keyword', 'data-test': 'telema-keyword' },
+                { key: keyword.id, 'data-test': 'telema-keyword' },
                 h(
-                    'span',
-                    { className: 'telema-main' },
-                    h('span', { className: 'telema-title' }, keyword.title),
-                    h('span', null, h(StatusPill, { tone: keyword.tone }, keyword.status)),
-                    keyword.same ? h('small', null, 'Same as the article’s address') : null,
-                ),
-                h(
-                    Button,
-                    {
-                        type: 'button',
-                        size: 'sm',
-                        variant: keyword.same ? 'primary' : 'neutral',
-                        disabled: busy,
-                        'aria-label': `Link to ${keyword.title}`,
-                        onClick: () => onLink(keyword),
-                    },
-                    'Link',
+                    Panel,
+                    { className: 'telema-keyword' },
+                    h(
+                        'span',
+                        { className: 'telema-main' },
+                        h('span', { className: 'telema-title' }, keyword.title),
+                        h('span', null, h(StatusPill, { tone: keyword.tone }, keyword.status)),
+                        keyword.same ? h('small', null, 'Same as the article’s address') : null,
+                    ),
+                    h(
+                        Button,
+                        {
+                            type: 'button',
+                            size: 'sm',
+                            variant: keyword.same ? 'primary' : 'neutral',
+                            disabled: busy,
+                            'aria-label': `Link to ${keyword.title}`,
+                            onClick: () => onLink(keyword),
+                        },
+                        'Link',
+                    ),
                 ),
             ),
         ),

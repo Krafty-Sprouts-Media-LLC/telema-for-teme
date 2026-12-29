@@ -7,7 +7,7 @@ Telema for Teme links each article on your site to the keyword it was written fo
 ## Features
 
 - **Links by itself.** A published article is linked to the keyword its address spells out, so its headline can say more. A draft has no address yet, so it's linked by its title.
-- **Links by hand.** A Telema panel in the editor shows the article's keyword and its status, and lets you link or unlink it.
+- **Links by hand.** A Keyword pane in the editor says whether the article is linked, and links or unlinks it in one press.
 - **Follows the article.** The keyword moves as the article is drafted, reviewed, scheduled and published.
 - **Sends the address and date.** Telema shows where and when each article was published.
 - **Waits out problems.** If Telema can't be reached, changes are kept and sent when it's back. Saving and publishing never wait for it.
@@ -39,7 +39,7 @@ A keyword moves only when its article changes. Saving a published article again 
 2. Find **Telema** in the directory and install it.
 3. When it shows as installed, enable it and agree to what it asks for.
 
-Updating to 1.3.0 asks you to agree once more, because the plugin gained pages of its own. It does nothing until you do.
+Updating to 1.3.0 and to 1.4.0 asks you to agree once more: the plugin gained pages of its own, then a pane of its own in the editor. It does nothing until you do.
 
 To install from Git instead, use the address `https://github.com/Krafty-Sprouts-Media-LLC/telema-for-teme`, the package `krafty-sprouts/telema-for-teme` and the version `^1.0`.
 
@@ -76,9 +76,11 @@ Only administrators can open these pages, until you give someone **Manage keywor
 
 ## Link a keyword by hand
 
-Open the article and its **Telema** panel. Type a few of the keyword's words and press **Link**, or leave the box empty to use the article's title.
+Open the article, then **Tools › Keyword**. The pane says **Linked** or **Not linked**.
 
-When several keywords match, the panel lists them. Type the one you want in full and press **Link** again.
+When it isn't linked, it lists the closest keywords, the one with the article's address first. Press **Link** beside the right one, or type some words to find another. A keyword another article has isn't listed.
+
+When it's linked, it shows the keyword, its status in Telema and when it was last sent. **Unlink** takes it away.
 
 ## Articles you already published
 
@@ -90,6 +92,7 @@ When several keywords match, the panel lists them. Type the one you want in full
 |---|---|
 | Read your content, including drafts | To know each article's title, address and status |
 | Connect to services outside the site | To reach your Telema, and nothing else |
+| Run its own screens in the admin | To draw the Keyword pane in the editor |
 | Run background jobs | To send updates without slowing the editor |
 
 It sends Telema an article's ID, title, address, status and published date. It never sends the article's text, or anything about your writers and visitors. The secret is stored encrypted.

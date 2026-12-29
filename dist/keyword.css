@@ -2,8 +2,7 @@
 .telema-pane { display: grid; gap: 1rem; }
 .telema-label { font-weight: 600; margin-bottom: 0.5rem; }
 .telema-list { display: grid; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
-.telema-keyword { display: flex; align-items: center; gap: 0.75rem; }
-.telema-keyword + .telema-keyword { padding-top: 0.25rem; }
+.telema-keyword { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; }
 .telema-main { display: grid; gap: 0.25rem; flex: 1; min-width: 0; justify-items: start; }
 .telema-title, .telema-big { font-weight: 600; overflow-wrap: anywhere; }
 .telema-card { display: grid; gap: 0.75rem; padding: 1rem; }

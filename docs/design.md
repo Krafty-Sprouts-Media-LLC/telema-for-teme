@@ -1,6 +1,6 @@
 # Telema for Teme: design
 
-Status: approved 18/12/2026. Updated 28/12/2026 for 1.3.0.
+Status: approved 18/12/2026. Updated 28/12/2026 for 1.4.0.
 
 ## What it's for
 
@@ -33,18 +33,15 @@ The pages open for administrators. The permission names no role, so nobody else 
 
 ## In the editor
 
-A **Telema** panel:
+A **Keyword** pane, drawn by the plugin with Teme's own components (`dist/keyword.js`, written by hand, with no build step). It has one state at a time:
 
-    Linked · Published
-      Keyword      elk season in utah
-      Status       Published
-      Last sent    18/12/2026, 14:20
-    [ Unlink ]
+- **Not linked:** the closest keywords, by the article's address and then its headline, each with **Link**, and a search.
+- **Linked:** the keyword, its status and when it was last sent, with **Unlink**, which asks first.
+- Telema not connected, or content of a kind that isn't linked: one line that says so.
 
-    Not linked
-    [ Link ]   type some of the keyword's words; empty uses the article's title
+Until 1.4.0 this was a panel Teme drew. Such a panel shows every action it declares whatever the article's state, so Link and Unlink stood side by side and nothing said plainly whether the article was linked.
 
-One exact title, or a single match for words someone typed, is linked. Otherwise the panel lists what it found, and the person types one in full. A list to choose from isn't possible yet: Teme asks a panel for its choices without saying which article is open.
+Opening the pane asks Telema nothing; the closest keywords are asked for afterwards. Link sends the keyword's id and title, and the plugin finds it in Telema again before linking, so a page can't name one that isn't free. The status goes out in a job.
 
 The status is Telema's at the last exchange. A change made in Telema since then doesn't show until the next one.
 
@@ -70,7 +67,7 @@ A status goes out only when it differs from the last one sent, so saving a draft
 - **Failures.** Telema being down or busy is tried again, then every fifteen minutes until it goes through. A refused secret stops sending and raises the banner.
 - **Sent for review.** Teme's own hook says when a review starts and when an article is returned. It also says when a review closes because the article was published or trashed; the plugin leaves those alone, because publishing has its own hook and the trash moves no keyword.
 - **Unlinked in Telema.** When Telema answers that an article isn't linked, for example because its keyword went to Trash, the plugin forgets the link.
-- **Asks for:** `content.read`, `jobs` and `http`. Its manifest also names `telema.invalid`, which can never be a real host, because Teme refuses `http` without a fixed one. The only host it can reach is the one the administrator agrees to.
+- **Asks for:** `admin.code` for the editor's pane, `content.read`, `jobs` and `http`. Its manifest also names `telema.invalid`, which can never be a real host, because Teme refuses `http` without a fixed one. The only host it can reach is the one the administrator agrees to.
 - **Keeps:** `telema_state`, one row about the connection and the last run, and `telema_links`, with the article's ID, the keyword's ID, title and status, the state to send, the state last sent, and the last error.
 
 ## Known limits
