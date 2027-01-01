@@ -2,6 +2,15 @@
 
 Dates are dd/MM/yyyy.
 
+## [1.5.0] - Unreleased
+
+Needs Teme 5 and Telema 0.105 to send authors. Without either, everything else works as before. It asks for no new permission.
+
+### Added
+
+- A published article's author goes to Telema, and becomes its keyword's writer there when it has none (#8). It's the first name on the article's page. For articles already linked, press Link articles on Overview once.
+- The editor's Keyword pane shows who writes the keyword, and says when Telema doesn't know who the author is.
+
 ## [1.4.1] - 01/01/2027
 
 ### Changed

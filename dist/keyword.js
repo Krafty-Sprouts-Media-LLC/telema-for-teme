@@ -163,6 +163,18 @@ function Linked({ props, act, reload }) {
         return () => clearTimeout(again);
     }, [props.waiting, props.problem]);
 
+    // Nobody in Telema was the author when it was last asked. Somebody may have been matched since.
+    useEffect(() => {
+        if (props.unmatched === null) {
+            return;
+        }
+        void act('writer').then(({ accepted, data }) => {
+            if (accepted && data.changed) {
+                reload();
+            }
+        });
+    }, [props.unmatched]);
+
     const unlink = async () => {
         setBusy(true);
         const { accepted, reason } = await act('unlink');
@@ -189,9 +201,17 @@ function Linked({ props, act, reload }) {
                 'dl',
                 { className: 'telema-facts' },
                 fact('Status', h(StatusPill, { tone: props.tone }, props.status)),
+                props.writer === null ? null : fact('Writer', props.writer === '' ? 'Nobody yet' : props.writer),
                 fact('Last sent', props.sent === null ? 'Not yet' : ago(props.sent)),
             ),
         ),
+        props.unmatched === null
+            ? null
+            : h(
+                  Notice,
+                  { tone: 'warn', title: `${props.unmatched} isn’t matched to anyone in Telema` },
+                  `Match them once, in Telema: ${props.project ?? 'the site'} › Settings › Writers.`,
+              ),
         props.problem !== null
             ? h(Notice, { tone: 'warn' }, props.problem)
             : props.waiting

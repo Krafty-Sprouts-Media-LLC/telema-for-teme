@@ -29,6 +29,7 @@ use Teme\Contracts\Content\ContentReviewChanged;
 use Teme\Contracts\Content\ContentSaved;
 use Teme\Contracts\Content\ContentScheduled;
 use Teme\Contracts\Content\ContentUnpublished;
+use Teme\Contracts\Content\ItemBodyReader;
 use Teme\Contracts\Content\ItemRef;
 use Teme\Contracts\Content\PublishedCounter;
 use Teme\Contracts\Hooks\Hooks;
@@ -53,6 +54,7 @@ final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPlu
         private ContentReader $content,
         private Jobs $jobs,
         private PublishedCounter $counter,
+        private ItemBodyReader $bodies,
         OutboundHttp $http,
         SettingsReader $settings,
         SecretReader $secrets,
@@ -65,7 +67,8 @@ final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPlu
     {
         $hooks->on(ContentSaved::class, fn (ContentSaved $e) => $this->note($e->item));
         $hooks->on(ContentScheduled::class, fn (ContentScheduled $e) => $this->note($e->item));
-        $hooks->on(ContentPublished::class, fn (ContentPublished $e) => $this->note($e->item));
+        // Published again, its author may be another one, which only the job can tell.
+        $hooks->on(ContentPublished::class, fn (ContentPublished $e) => $this->note($e->item, published: true));
         $hooks->on(ContentUnpublished::class, fn (ContentUnpublished $e) => $this->note($e->item));
         $hooks->on(ContentRestored::class, fn (ContentRestored $e) => $this->note($e->item));
         $hooks->on(ContentReviewChanged::class, function (ContentReviewChanged $e): void {
@@ -94,7 +97,7 @@ final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPlu
 
     public function jobs(): array
     {
-        $sender = new Sender($this->telema, $this->options);
+        $sender = $this->sender();
 
         return [
             'send-item' => new SendItem($sender, $this->jobs),
@@ -118,7 +121,12 @@ final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPlu
 
     private function pane(): Pane
     {
-        return new Pane($this->telema, $this->options, $this->content, $this->jobs);
+        return new Pane($this->telema, $this->options, $this->content, $this->jobs, $this->sender());
+    }
+
+    private function sender(): Sender
+    {
+        return new Sender($this->telema, $this->options, new Bylines($this->bodies));
     }
 
     public function pluginArea(): PluginArea
@@ -132,14 +140,14 @@ final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPlu
     }
 
     /** Runs inside the editor's save, so it only writes one row and queues. */
-    private function note(ItemRef $item): void
+    private function note(ItemRef $item, bool $published = false): void
     {
         $state = Words::state($item->status);
 
         if ($state === null || ! $this->options->covers($item->type) || ! $this->options->ready()) {
             return;
         }
-        if (Links::remember($item, $state, $this->options->linksByItself())) {
+        if (Links::remember($item, $state, $this->options->linksByItself()) || ($published && Links::isLinked($item->id))) {
             $this->send($item->id);
         }
     }

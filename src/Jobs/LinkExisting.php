@@ -48,7 +48,10 @@ final readonly class LinkExisting implements JobHandler
         foreach ($page->items as $done => $item) {
             $context->progress($done, count($page->items), $item->title);
 
-            if (! Links::isLinked($item->id) && ! Links::isKeptOff($item->id)) {
+            $already = Links::isLinked($item->id);
+
+            // One that's linked is looked at too: its author may not have been sent yet.
+            if ($already || ! Links::isKeptOff($item->id)) {
                 Links::remember($item, 'PUBLISHED', false);
 
                 try {
@@ -58,7 +61,7 @@ final readonly class LinkExisting implements JobHandler
 
                     throw JobFailed::permanently("{$problem->getMessage()} {$linked} linked so far; run it again to go on.");
                 }
-                $linked += Links::isLinked($item->id) ? 1 : 0;
+                $linked += ! $already && Links::isLinked($item->id) ? 1 : 0;
             }
             State::runAt(++$seen, $linked);
         }

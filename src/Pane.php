@@ -40,6 +40,7 @@ final readonly class Pane
         private Options $options,
         private ContentReader $content,
         private Jobs $jobs,
+        private Sender $sender,
     ) {}
 
     /**
@@ -73,6 +74,7 @@ final readonly class Pane
                 'search' => ActionAnswer::accepted(['keywords' => $this->search(self::text($input, 'words'), $this->article($request))]),
                 'link' => $this->link($this->article($request), self::text($input, 'id'), self::text($input, 'title')),
                 'unlink' => $this->unlink($this->article($request)),
+                'writer' => $this->writer($this->article($request)),
                 default => ActionAnswer::refused('That button doesn’t exist.'),
             };
         } catch (TelemaAway) {
@@ -94,7 +96,21 @@ final readonly class Pane
             'sent' => $row->sent_at === null ? null : (new DateTimeImmutable($row->sent_at))->format(DateTimeInterface::ATOM),
             'waiting' => (bool) $row->waiting,
             'problem' => $row->error,
+            // Null until Telema has said who writes it; empty when nobody does yet.
+            'writer' => $row->writers,
+            'unmatched' => $row->unmatched,
+            'project' => State::now()->project,
         ];
+    }
+
+    /** Somebody may have matched the author in Telema since. Answers whether the pane has news. */
+    private function writer(ItemSnapshot $article): ActionAnswer
+    {
+        $before = Links::get($article->item->id);
+        $this->sender->askAgain($article->item->id);
+        $after = Links::get($article->item->id);
+
+        return ActionAnswer::accepted(['changed' => $before?->unmatched !== $after?->unmatched || $before?->writers !== $after?->writers]);
     }
 
     /**

@@ -17,7 +17,7 @@ use DateTimeZone;
 
 final readonly class Sender
 {
-    public function __construct(private Telema $telema, private Options $options) {}
+    public function __construct(private Telema $telema, private Options $options, private Bylines $bylines) {}
 
     /**
      * Sends whatever Telema doesn't know yet, and keeps the answer. The
@@ -128,7 +128,14 @@ final readonly class Sender
         if ($row === null || $row->state === null) {
             return;
         }
+
+        $author = $row->state === 'PUBLISHED' ? $this->bylines->of($itemId) : null;
+
         if ($row->sent_state === $row->state && $row->sent_url === $row->url) {
+            // Sent once, and again while nobody in Telema is matched to them: somebody may have been since.
+            if ($author !== null && ($author['id'] !== $row->sent_author || $row->unmatched !== null)) {
+                $this->sendAuthor($itemId, $author);
+            }
             Links::settle($itemId, $row->state, $row->url);
 
             return;
@@ -137,14 +144,49 @@ final readonly class Sender
         $date = $row->state === 'PUBLISHED' && $row->published_at !== null
             ? (new DateTimeImmutable($row->published_at))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z')
             : null;
-        $status = $this->telema->status($itemId, $row->state, $row->url, $date);
+        $answer = $this->telema->status($itemId, $row->state, $row->url, $date, $author);
 
-        if ($status === null) {
+        if ($answer === null) {
             Links::unlinked($itemId);
 
             return;
         }
 
-        Links::sent($itemId, $row->state, $row->url, $status);
+        Links::sent($itemId, $row->state, $row->url, $answer->status);
+
+        if ($author !== null) {
+            Links::authorSent($itemId, $author, $answer);
+        }
+    }
+
+    /**
+     * Asks Telema again about an article whose author nobody there was matched to.
+     *
+     * @throws TelemaAway|TelemaRefused|TelemaDeclined
+     */
+    public function askAgain(string $itemId): void
+    {
+        $author = $this->bylines->of($itemId);
+
+        if ($author !== null && Links::isLinked($itemId)) {
+            $this->sendAuthor($itemId, $author);
+        }
+    }
+
+    /**
+     * Says who wrote an article whose status Telema already has. The status isn't sent again:
+     * that would take back a move somebody made in Telema.
+     *
+     * @param  array{id: string, name: string}  $author
+     */
+    private function sendAuthor(string $itemId, array $author): void
+    {
+        $answer = $this->telema->status($itemId, Telema::ONLY_AUTHOR, null, null, $author);
+
+        if ($answer === null) {
+            Links::unlinked($itemId);
+        } else {
+            Links::authorSent($itemId, $author, $answer);
+        }
     }
 }

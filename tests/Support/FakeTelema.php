@@ -40,6 +40,12 @@ final class FakeTelema
     /** Away for statuses only: it linked, then went. */
     public bool $statusAway = false;
 
+    /** @var list<string> the people an author can be matched to, by name */
+    public array $people = [];
+
+    /** @var array<string, string> keyword to its writer */
+    public array $writers = [];
+
     public function __construct()
     {
         Http::fake(fn (Request $request): PromiseInterface => $this->answer($request));
@@ -143,9 +149,16 @@ final class FakeTelema
         if ($id === null) {
             return Http::response(['success' => true, 'data' => ['linked' => false]]);
         }
-        $this->keywords[$id]['status'] = self::STATUS[$body['status']];
+        $this->keywords[$id]['status'] = self::STATUS[$body['status']] ?? $this->keywords[$id]['status'];
+        $author = $body['author']['name'] ?? null;
+        $matched = in_array($author, $this->people, true);
 
-        return Http::response(['success' => true, 'data' => ['linked' => true, 'taskId' => $id, 'status' => $this->keywords[$id]['status']]]);
+        if ($matched) {
+            $this->writers[$id] ??= $author;
+        }
+
+        return Http::response(['success' => true, 'data' => ['linked' => true, 'taskId' => $id, 'status' => $this->keywords[$id]['status']]
+            + ($author === null ? [] : ['author' => ['matched' => $matched], 'writers' => array_values(array_filter([$this->writers[$id] ?? null]))])]);
     }
 
     private function unlink(string $article): PromiseInterface

@@ -10,6 +10,7 @@ Telema for Teme links each article on your site to the keyword it was written fo
 - **Links by hand.** A Keyword pane in the editor says whether the article is linked, and links or unlinks it in one press.
 - **Follows the article.** The keyword moves as the article is drafted, reviewed, scheduled and published.
 - **Sends the address and date.** Telema shows where and when each article was published.
+- **Sends the author.** On Teme 5, a published article's author becomes its keyword's writer in Telema, when it has none.
 - **Waits out problems.** If Telema can't be reached, changes are kept and sent when it's back. Saving and publishing never wait for it.
 - **Works one way.** Nothing done in Telema can change an article.
 
@@ -95,7 +96,7 @@ When it's linked, it shows the keyword, its status in Telema and when it was las
 | Run its own screens in the admin | To draw the Keyword pane in the editor |
 | Run background jobs | To send updates without slowing the editor |
 
-It sends Telema an article's ID, title, address, status and published date. It never sends the article's text, or anything about your writers and visitors. The secret is stored encrypted.
+It sends Telema an article's ID, title, address, status and published date, and, once it's published, its author's name and the address of their page, both as readers see them. It never sends the article's text, an email address, or anything about your visitors. The secret is stored encrypted.
 
 Teme also lists a host called `telema.invalid`. It's a placeholder Teme requires, and it can never be a real address.
 

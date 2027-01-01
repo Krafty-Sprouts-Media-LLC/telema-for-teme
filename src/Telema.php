@@ -20,6 +20,9 @@ use Teme\Contracts\Http\RequestFailed;
 
 final readonly class Telema
 {
+    /** The status word that says only who wrote an article, and leaves its keyword where it is. */
+    public const string ONLY_AUTHOR = 'AUTHOR';
+
     private const int SECONDS = 10;
 
     public function __construct(private OutboundHttp $http, private Options $options) {}
@@ -73,20 +76,24 @@ final readonly class Telema
     }
 
     /**
-     * Says how far along an article is. Answers the keyword's status, or null
+     * Says how far along an article is. Answers where the keyword is, or null
      * when Telema has no link for the article.
+     *
+     * @param  string  $state  how far along it is, or ONLY_AUTHOR to leave the keyword where it is
+     * @param  array{id: string, name: string}|null  $author  who wrote it, when readers are told
      */
-    public function status(string $itemId, string $state, ?string $url, ?string $publishedAt): ?string
+    public function status(string $itemId, string $state, ?string $url, ?string $publishedAt, ?array $author = null): ?StatusAnswer
     {
         $data = $this->call('POST', '/status', ['externalId' => $itemId, 'status' => $state]
             + ($url === null ? [] : ['url' => $url])
-            + ($publishedAt === null ? [] : ['publishedAt' => $publishedAt]), mayDecline: true)['data'] ?? null;
+            + ($publishedAt === null ? [] : ['publishedAt' => $publishedAt])
+            + ($author === null ? [] : ['author' => $author]), mayDecline: true)['data'] ?? null;
 
         if (! is_array($data)) {
             throw $this->notTelema();
         }
 
-        return ($data['linked'] ?? false) === true ? (string) ($data['status'] ?? '') : null;
+        return ($data['linked'] ?? false) === true ? StatusAnswer::from($data) : null;
     }
 
     public function unlink(string $itemId): void
@@ -97,7 +104,7 @@ final readonly class Telema
     /**
      * Asks Telema, and notes for the plugin's page how that went.
      *
-     * @param  array<string, string>  $body
+     * @param  array<string, mixed>  $body
      *
      * @return array<string, mixed>
      */
@@ -124,7 +131,7 @@ final readonly class Telema
     }
 
     /**
-     * @param  array<string, string>  $body
+     * @param  array<string, mixed>  $body
      *
      * @return array<string, mixed>
      */

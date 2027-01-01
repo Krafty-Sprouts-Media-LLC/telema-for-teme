@@ -96,6 +96,9 @@ final class Links
             'keyword_status' => $status,
             'sent_state' => null,
             'sent_url' => null,
+            'sent_author' => null,
+            'writers' => null,
+            'unmatched' => null,
             'found' => null,
             'kept_off' => false,
             'error' => null,
@@ -145,6 +148,19 @@ final class Links
             'refused' => false,
         ]);
         self::settle($itemId, $state, $url);
+    }
+
+    /** @param  array{id: string, name: string}  $author */
+    public static function authorSent(string $itemId, array $author, StatusAnswer $answer): void
+    {
+        self::change($itemId, [
+            'sent_author' => $author['id'],
+            'writers' => $answer->writers === null ? null : mb_substr(implode(', ', $answer->writers), 0, 300),
+            'unmatched' => $answer->matched ? null : $author['name'],
+            'keyword_status' => $answer->status,
+            'error' => null,
+            'refused' => false,
+        ]);
     }
 
     /** Nothing left to send, unless the article changed while a send was on its way. */

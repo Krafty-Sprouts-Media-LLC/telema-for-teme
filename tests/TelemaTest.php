@@ -26,6 +26,8 @@ use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReviewChanged;
 use Teme\Contracts\Content\ContentScheduled;
+use Teme\Contracts\Content\ItemBody;
+use Teme\Contracts\Content\ItemBodyReader;
 use Teme\Contracts\Content\ItemRef;
 use Teme\Contracts\Plugins\ActionAnswer;
 use Teme\Testing\TemeTestCase;
@@ -445,6 +447,70 @@ it('leaves an article alone that somebody unlinked, until they ask for its keywo
 
     ($this->choose)($item->id, 'link', 'look');
     expect($this->telema->links)->toBe([$item->id => 'k1']);
+});
+
+// Teme tells a plugin whose name readers see since 5.0. On an older one no author is sent.
+$tellsAuthors = property_exists(ItemBody::class, 'credits');
+
+it('sends who wrote a published article, and never for a draft', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $writer = $this->person('author');
+    $this->telema->people = [$writer->name];
+    $item = $this->publish('Elk season in Utah', by: $this->admin, options: ['author' => $writer]);
+    $sent = $this->telema->sent('/status');
+    $drafts = array_filter($sent, fn (array $b): bool => $b['status'] !== 'PUBLISHED');
+    $published = array_values(array_filter($sent, fn (array $b): bool => $b['status'] === 'PUBLISHED'));
+
+    expect(array_column($drafts, 'author'))->toBe([])
+        ->and($published[0]['author']['name'])->toBe($writer->name)
+        ->and($published[0]['author']['id'])->not->toBe('')
+        ->and(json_encode($published))->not->toContain('@')
+        ->and($this->telema->writers)->toBe(['k1' => $writer->name])
+        ->and(($this->pane)($item->id))->toMatchArray(['writer' => $writer->name, 'unmatched' => null]);
+})->skip(! $tellsAuthors, 'This Teme doesn’t say who wrote an article.');
+
+it('sends the author of an article linked before, once, and leaves its keyword where it was moved', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->publish('Elk season in Utah');
+    // As after an update from a version that sent no author.
+    DB::table('telema_links')->where('item_id', $item->id)->update(['sent_author' => null, 'writers' => null, 'unmatched' => null]);
+    $this->telema->keywords['k1']['status'] = 'ready';
+    $name = app(ItemBodyReader::class)->body($item->id)->credits[0]->name;
+    $this->telema->people = [$name];
+
+    $this->plugin->runJob('link-existing');
+    expect($this->telema->writers)->toBe(['k1' => $name])
+        ->and($this->telema->keywords['k1']['status'])->toBe('ready')
+        ->and(($this->pane)($item->id))->toMatchArray(['writer' => $name, 'status' => 'Ready']);
+
+    $before = count($this->telema->sent('/status'));
+    $this->plugin->runJob('link-existing');
+    $this->plugin->runJob('send-item', ['itemId' => $item->id]);
+    expect($this->telema->sent('/status'))->toHaveCount($before);
+})->skip(! $tellsAuthors, 'This Teme doesn’t say who wrote an article.');
+
+it('says in the editor when nobody in Telema is the author, and notices once somebody is', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->publish('Elk season in Utah');
+    $name = ($this->pane)($item->id)['unmatched'];
+    expect($name)->not->toBeNull()
+        ->and(($this->pane)($item->id))->toMatchArray(['writer' => '', 'project' => 'example.com'])
+        ->and(($this->do)($item->id, 'writer')->data)->toBe(['changed' => false]);
+
+    $this->telema->people = [$name];
+    expect(($this->do)($item->id, 'writer')->data)->toBe(['changed' => true])
+        ->and(($this->pane)($item->id))->toMatchArray(['writer' => $name, 'unmatched' => null]);
+})->skip(! $tellsAuthors, 'This Teme doesn’t say who wrote an article.');
+
+it('shows no writer while Telema doesn’t say who it is', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'Elk season in Utah');
+    $item = $this->draft('Elk season in Utah');
+
+    expect(($this->pane)($item->id))->toMatchArray(['state' => 'linked', 'writer' => null, 'unmatched' => null]);
 });
 
 it('checks the connection', function (): void {
