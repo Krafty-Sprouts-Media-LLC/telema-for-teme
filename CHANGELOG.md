@@ -2,6 +2,12 @@
 
 Dates are dd/MM/yyyy.
 
+## [1.4.1] - 01/01/2027
+
+### Changed
+
+- Ready for Teme 5. It works on Teme 4 as before.
+
 ## [1.4.0] - 29/12/2026
 
 **After updating, open Plugins and agree to the update.** The new pane runs a script of the plugin's own in the admin, so Teme asks once, and nothing is linked or sent until someone agrees.
