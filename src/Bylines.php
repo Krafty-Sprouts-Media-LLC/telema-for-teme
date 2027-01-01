@@ -14,7 +14,6 @@ declare(strict_types=1);
 namespace KraftySprouts\Telema;
 
 use Teme\Contracts\Content\ItemBodyReader;
-use Teme\Contracts\Content\ItemCredit;
 use Teme\Contracts\Content\ReadRefused;
 
 final readonly class Bylines
@@ -36,15 +35,16 @@ final readonly class Bylines
             return null;
         }
 
-        // Read this way because Teme 4's answer has no such property.
+        // Read this way because Teme 4 has neither the property nor the class it holds.
         $first = (get_object_vars($body)['credits'] ?? [])[0] ?? null;
+        $credit = is_object($first) ? get_object_vars($first) : [];
+        $name = mb_substr(trim((string) ($credit['name'] ?? '')), 0, 200);
 
-        if (! $first instanceof ItemCredit || trim($first->name) === '') {
+        if ($name === '') {
             return null;
         }
 
-        $name = mb_substr(trim($first->name), 0, 200);
-        $page = trim((string) parse_url((string) $first->address, PHP_URL_PATH), '/');
+        $page = trim((string) parse_url((string) ($credit['address'] ?? ''), PHP_URL_PATH), '/');
 
         return ['id' => mb_substr($page === '' ? 'name:'.mb_strtolower($name) : $page, 0, 200), 'name' => $name];
     }

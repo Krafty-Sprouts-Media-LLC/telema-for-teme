@@ -27,7 +27,6 @@ use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReviewChanged;
 use Teme\Contracts\Content\ContentScheduled;
 use Teme\Contracts\Content\ItemBody;
-use Teme\Contracts\Content\ItemBodyReader;
 use Teme\Contracts\Content\ItemRef;
 use Teme\Contracts\Plugins\ActionAnswer;
 use Teme\Testing\TemeTestCase;
@@ -477,7 +476,7 @@ it('sends the author of an article linked before, once, and leaves its keyword w
     // As after an update from a version that sent no author.
     DB::table('telema_links')->where('item_id', $item->id)->update(['sent_author' => null, 'writers' => null, 'unmatched' => null]);
     $this->telema->keywords['k1']['status'] = 'ready';
-    $name = app(ItemBodyReader::class)->body($item->id)->credits[0]->name;
+    $name = array_column($this->telema->sent('/status'), 'author')[0]['name'];
     $this->telema->people = [$name];
 
     $this->plugin->runJob('link-existing');
