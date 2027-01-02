@@ -188,7 +188,7 @@ final readonly class TelemaPlugin implements ChecksStatus, HandlesActions, HasPl
         if ($state === null || ! $this->options->covers($item->type) || ! $this->options->ready()) {
             return;
         }
-        if (Links::remember($item, $state, $this->options->linksByItself(), $scheduledFor) ||($published && Links::isLinked($item->id))) {
+        if (Links::remember($item, $state, $this->options->linksByItself(), $scheduledFor) || ($published && Links::isLinked($item->id))) {
             $this->send($item->id);
         }
     }

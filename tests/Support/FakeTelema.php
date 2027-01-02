@@ -124,7 +124,7 @@ final class FakeTelema
         if (isset($this->links[$article]) && $this->links[$article] !== $id) {
             return $this->no(409, 'Article is already linked to another task');
         }
-        if ($this->old && in_array($id, $this->links, true) &&($this->links[$article] ?? null) !== $id) {
+        if ($this->old && in_array($id, $this->links, true) && ($this->links[$article] ?? null) !== $id) {
             return $this->no(409, 'Task is already linked to another article');
         }
         $again = isset($this->links[$article]);
@@ -162,7 +162,7 @@ final class FakeTelema
 
         return Http::response(['success' => true, 'data' => ['linked' => true, 'taskId' => $id, 'status' => $this->keywords[$id]['status']]
             + (isset(self::STATUS[$body['status']]) || (! $this->old && in_array($body['status'], ['TRASHED', 'DELETED'], true)) ? [] : ['ignored' => true])
-            +($author === null ? [] : ['author' => ['matched' => $matched], 'writers' => array_values(array_filter([$this->writers[$id] ?? null]))])]);
+            + ($author === null ? [] : ['author' => ['matched' => $matched], 'writers' => array_values(array_filter([$this->writers[$id] ?? null]))])]);
     }
 
     private function unlink(string $article): PromiseInterface
