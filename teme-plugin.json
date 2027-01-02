@@ -4,7 +4,7 @@
     "code": "telema",
     "label": "Telema",
     "description": "Links each article to its keyword in Telema, and keeps the keyword's status, address and published date up to date.",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "requires": {
         "teme": "^1.39 || ^2.0"
     },
@@ -31,6 +31,7 @@
         "ContentPublished",
         "ContentUnpublished",
         "ContentReviewChanged",
+        "ContentTrashed",
         "ContentRestored",
         "ContentDeleted",
         "SettingsChanged"
@@ -75,6 +76,14 @@
         ]
     },
     "contributes": {
+        "pluginActions": [
+            {
+                "name": "set-keyword",
+                "label": "Say which keyword an article is for",
+                "payload": {"itemId": "string", "keyword": "string"},
+                "permission": "content.create"
+            }
+        ],
         "permissions": [
             {
                 "id": "manage",

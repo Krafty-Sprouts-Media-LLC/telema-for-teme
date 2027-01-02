@@ -7,6 +7,8 @@ Telema for Teme links each article on your site to the keyword it was written fo
 ## Features
 
 - **Links by itself.** A published article is linked to the keyword its address spells out, so its headline can say more. A draft has no address yet, so it's linked by its title.
+- **Takes another plugin's word.** A plugin that knows which keyword an article was written for, such as Yenimibo's, can say so. The headline and the address can then be anything.
+- **Follows rewrites and new seasons.** A keyword can have several articles, and Telema shows which is the current one. This needs Telema 0.106.
 - **Links by hand.** A Keyword pane in the editor says whether the article is linked, and links or unlinks it in one press.
 - **Follows the article.** The keyword moves as the article is drafted, reviewed, scheduled and published.
 - **Sends the address and date.** Telema shows where and when each article was published.
@@ -23,8 +25,9 @@ Telema for Teme links each article on your site to the keyword it was written fo
 | Scheduled | Scheduled |
 | Published | Published, with the address and date |
 | Returned to draft, or unpublished | In Progress |
-| Moved to the trash | No change |
-| Deleted for good | Unlinked; its status stays |
+| Moved to the trash | Stays where it is, and says so |
+| Deleted for good | Stays where it is, and keeps the article in its list |
+| A rewrite or a new season is written and scheduled | Stays Published, and says what's coming |
 
 A keyword moves only when its article changes. Saving a published article again doesn't undo a move someone made in Telema.
 

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace KraftySprouts\Telema;
 
+use DateTimeZone;
 use KraftySprouts\Telema\Jobs\ChooseKeyword;
 use KraftySprouts\Telema\Jobs\LinkExisting;
 use KraftySprouts\Telema\Jobs\SendItem;
@@ -28,6 +29,7 @@ use Teme\Contracts\Content\ContentRestored;
 use Teme\Contracts\Content\ContentReviewChanged;
 use Teme\Contracts\Content\ContentSaved;
 use Teme\Contracts\Content\ContentScheduled;
+use Teme\Contracts\Content\ContentTrashed;
 use Teme\Contracts\Content\ContentUnpublished;
 use Teme\Contracts\Content\ItemBodyReader;
 use Teme\Contracts\Content\ItemRef;
@@ -38,13 +40,15 @@ use Teme\Contracts\Jobs\Jobs;
 use Teme\Contracts\Jobs\PluginHasJobs;
 use Teme\Contracts\Jobs\QueueOptions;
 use Teme\Contracts\Plugins\ActionAnswer;
+use Teme\Contracts\Plugins\ActionRequest;
+use Teme\Contracts\Plugins\HandlesActions;
 use Teme\Contracts\Plugins\Plugin;
 use Teme\Contracts\Settings\SecretReader;
 use Teme\Contracts\Settings\SettingsChanged;
 use Teme\Contracts\Settings\SettingsReader;
 use Teme\Contracts\Status\ChecksStatus;
 
-final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPluginPages, Plugin, PluginHasJobs
+final readonly class TelemaPlugin implements ChecksStatus, HandlesActions, HasPluginArea, HasPluginPages, Plugin, PluginHasJobs
 {
     private Options $options;
 
@@ -66,7 +70,15 @@ final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPlu
     public function register(Hooks $hooks): void
     {
         $hooks->on(ContentSaved::class, fn (ContentSaved $e) => $this->note($e->item));
-        $hooks->on(ContentScheduled::class, fn (ContentScheduled $e) => $this->note($e->item));
+        $hooks->on(ContentScheduled::class, fn (ContentScheduled $e) => $this->note(
+            $e->item,
+            scheduledFor: $e->publishAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
+        ));
+        $hooks->on(ContentTrashed::class, function (ContentTrashed $e): void {
+            if (Links::isLinked($e->item->id) && Links::remember($e->item, Telema::TRASHED, false)) {
+                $this->send($e->item->id);
+            }
+        });
         // Published again, its author may be another one, which only the job can tell.
         $hooks->on(ContentPublished::class, fn (ContentPublished $e) => $this->note($e->item, published: true));
         $hooks->on(ContentUnpublished::class, fn (ContentUnpublished $e) => $this->note($e->item));
@@ -119,6 +131,35 @@ final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPlu
         return $page === Pane::PAGE ? $this->pane()->act($action, $input, $request) : ActionAnswer::refused('That page doesn’t exist.');
     }
 
+    /**
+     * Another plugin says which keyword an article was written for. Its headline and its address
+     * needn't say. Telema is asked by the job, so this answers at once.
+     */
+    public function handle(ActionRequest $request): ActionAnswer
+    {
+        $itemId = (string) $request->payload['itemId'];
+        $keyword = mb_substr(trim((string) $request->payload['keyword']), 0, 512);
+
+        if ($keyword === '') {
+            return ActionAnswer::refused('No keyword was given.');
+        }
+        if (! $this->options->ready()) {
+            return ActionAnswer::refused('Telema isn’t connected yet.');
+        }
+
+        $byItself = $this->options->linksByItself();
+        $news = Links::told($itemId, $keyword, $byItself);
+
+        if ($news === null) {
+            return ActionAnswer::refused('This kind of content isn’t linked to keywords.');
+        }
+        if ($news && $byItself) {
+            $this->send($itemId);
+        }
+
+        return ActionAnswer::accepted();
+    }
+
     private function pane(): Pane
     {
         return new Pane($this->telema, $this->options, $this->content, $this->jobs, $this->sender());
@@ -140,14 +181,14 @@ final readonly class TelemaPlugin implements ChecksStatus, HasPluginArea, HasPlu
     }
 
     /** Runs inside the editor's save, so it only writes one row and queues. */
-    private function note(ItemRef $item, bool $published = false): void
+    private function note(ItemRef $item, bool $published = false, ?string $scheduledFor = null): void
     {
         $state = Words::state($item->status);
 
         if ($state === null || ! $this->options->covers($item->type) || ! $this->options->ready()) {
             return;
         }
-        if (Links::remember($item, $state, $this->options->linksByItself()) || ($published && Links::isLinked($item->id))) {
+        if (Links::remember($item, $state, $this->options->linksByItself(), $scheduledFor) ||($published && Links::isLinked($item->id))) {
             $this->send($item->id);
         }
     }

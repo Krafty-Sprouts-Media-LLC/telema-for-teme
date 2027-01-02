@@ -131,10 +131,14 @@ final readonly class Pane
         return $this->list(array_slice($found, 0, self::CLOSEST), $address);
     }
 
-    /** @return list<array{id: string, title: string, status: string, tone: string, same: bool}> */
+    /**
+     * Keywords other articles have are found too: this one may be a rewrite, or a new season.
+     *
+     * @return list<array{id: string, title: string, status: string, tone: string, same: bool}>
+     */
     private function search(string $words, ItemSnapshot $article): array
     {
-        return $words === '' ? [] : $this->list(array_slice($this->telema->search($words), 0, self::FOUND), self::address($article));
+        return $words === '' ? [] : $this->list(array_slice($this->telema->search($words, unlinked: false), 0, self::FOUND), self::address($article));
     }
 
     private function link(ItemSnapshot $article, string $id, string $title): ActionAnswer
@@ -149,10 +153,10 @@ final readonly class Pane
         }
 
         // Its title and status are Telema's own, not what the page sent back.
-        $keyword = array_values(array_filter($title === '' ? [] : $this->telema->search($title), fn (array $k): bool => $k['id'] === $id))[0] ?? null;
+        $keyword = array_values(array_filter($title === '' ? [] : $this->telema->search($title, unlinked: false), fn (array $k): bool => $k['id'] === $id))[0] ?? null;
 
         if ($keyword === null) {
-            return ActionAnswer::refused('That keyword isn’t free any more. Choose another.');
+            return ActionAnswer::refused('That keyword isn’t in Telema any more. Choose another.');
         }
 
         $state = Words::state($item->status) ?? 'DRAFT';

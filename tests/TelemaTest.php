@@ -25,10 +25,12 @@ use Teme\Contracts\Admin\TableQuery;
 use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReviewChanged;
+use Teme\Contracts\Content\ContentSaved;
 use Teme\Contracts\Content\ContentScheduled;
 use Teme\Contracts\Content\ItemBody;
 use Teme\Contracts\Content\ItemRef;
 use Teme\Contracts\Plugins\ActionAnswer;
+use Teme\Contracts\Plugins\ActionRequest;
 use Teme\Testing\TemeTestCase;
 
 require_once __DIR__.'/Support/FakeTelema.php';
@@ -44,6 +46,9 @@ beforeEach(function (): void {
         'project_id' => 'prj_1',
         'secret' => FakeTelema::SECRET,
     ], agreeHosts: true);
+    // What another plugin says an article is for.
+    $this->ask = fn (string $id, string $keyword): ActionAnswer => app('App\\Domain\\Plugins\\Pages\\PluginPages')->running('telema')
+        ->handle(new ActionRequest('yenimibo', 'set-keyword', ['itemId' => $id, 'keyword' => $keyword], (string) $this->admin->id));
     // Sends a hook as Teme does. Named as text: a plugin's folder may not import Teme's own classes.
     $this->tell = fn (object $hook) => app('App\\Domain\\Hooks\\HookDispatcher')->notify($hook);
     $this->review = fn (ItemRef $item, string $status, string $change) => ($this->tell)(new ContentReviewChanged(
@@ -210,11 +215,82 @@ it('follows an article being scheduled', function (): void {
     ($this->tell)(new ContentScheduled(
         new ItemRef($item->id, 'post', $item->title, 'scheduled', null, $item->language),
         'r1',
-        new DateTimeImmutable('+1 day'),
+        new DateTimeImmutable('2027-01-12 10:00:00', new DateTimeZone('Africa/Lagos')),
         null,
     ));
 
     expect($this->telema->keywords['k1']['status'])->toBe('scheduled');
+    $sent = $this->telema->sent('/status');
+    expect(end($sent))->toMatchArray(['status' => 'SCHEDULED', 'title' => 'Elk season in Utah', 'scheduledFor' => '2027-01-12T09:00:00Z']);
+
+    // Another date is news; the same one isn't.
+    $again = fn (string $at) => ($this->tell)(new ContentScheduled(new ItemRef($item->id, 'post', $item->title, 'scheduled', null, $item->language), 'r1', new DateTimeImmutable($at), null));
+    $again('2027-01-12T09:00:00Z');
+    expect($this->telema->sent('/status'))->toHaveCount(count($sent));
+    $again('2027-01-14T09:00:00Z');
+    expect($this->telema->sent('/status'))->toHaveCount(count($sent) + 1);
+});
+
+it('links an article to the keyword another plugin says it is for, whatever it is called', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'roadkill laws in ohio')->keyword('k2', 'deer hunting in ohio');
+    $item = $this->draft('Ohio Lets Drivers Keep a Deer They Hit');
+    expect($this->telema->links)->toBe([])
+        ->and(($this->ask)($item->id, 'Roadkill laws in Ohio')->accepted)->toBeTrue()
+        ->and($this->telema->links)->toBe([$item->id => 'k1'])
+        ->and(($this->row)($item->id)->keyword_title)->toBe('roadkill laws in ohio');
+
+    // It has one now, so it keeps it, and one taken away isn't put back by the same words.
+    ($this->ask)($item->id, 'deer hunting in ohio');
+    expect($this->telema->links)->toBe([$item->id => 'k1']);
+    $this->plugin->runJob('unlink-keyword', ['itemId' => $item->id]);
+    ($this->ask)($item->id, 'Roadkill laws in Ohio');
+    expect($this->telema->links)->toBe([]);
+});
+
+it('goes by the address and the title when nobody knows the keyword it was told', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'roadkill laws in ohio');
+    $item = $this->draft('Ohio Lets Drivers Keep a Deer');
+    ($this->ask)($item->id, 'something nobody planned');
+    expect($this->telema->links)->toBe([]);
+    ($this->live)($item, 'https://example.com/roadkill-laws-in-ohio/');
+    expect($this->telema->links)->toBe([$item->id => 'k1']);
+});
+
+it('refuses a keyword for content it doesn’t follow, and for nobody’s', function (): void {
+    $item = $this->draft('Before it was connected');
+    expect(($this->ask)($item->id, 'roadkill laws in ohio')->accepted)->toBeFalse();
+    ($this->connect)();
+    expect(($this->ask)($item->id, 'roadkill laws in ohio')->accepted)->toBeFalse()
+        ->and(($this->ask)($item->id, ' ')->accepted)->toBeFalse();
+});
+
+it('links a rewrite to a keyword that has an article, and a Telema that allows one each says no', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'roadkill laws in ohio');
+    $first = $this->draft('Roadkill laws in Ohio');
+    $this->telema->old = true;
+    $second = $this->draft('Ohio Lets Drivers Keep a Deer');
+    ($this->ask)($second->id, 'roadkill laws in ohio');
+    expect($this->telema->links)->toBe([$first->id => 'k1']);
+
+    $this->telema->old = false;
+    ($this->ask)($second->id, 'roadkill laws in ohio');
+    expect($this->telema->links)->toBe([$first->id => 'k1', $second->id => 'k1']);
+});
+
+it('sends a new headline without sending the status again', function (): void {
+    ($this->connect)();
+    $this->telema->keyword('k1', 'elk season in utah');
+    $item = $this->draft('Elk season in Utah');
+    $this->telema->keywords['k1']['status'] = 'ready';
+    ($this->tell)(new ContentSaved(new ItemRef($item->id, 'post', 'Utah Elk Season: What Changed', 'draft', null, $item->language), 'r2', false, null));
+    $sent = $this->telema->sent('/status');
+
+    expect(end($sent))->toMatchArray(['status' => 'AUTHOR', 'title' => 'Utah Elk Season: What Changed'])
+        ->and($this->telema->keywords['k1']['status'])->toBe('ready')
+        ->and((bool) ($this->row)($item->id)->waiting)->toBeFalse();
 });
 
 it('does not pull back a keyword moved on in Telema when nothing changed here', function (): void {
@@ -228,22 +304,36 @@ it('does not pull back a keyword moved on in Telema when nothing changed here', 
     expect($this->telema->keywords['k1']['status'])->toBe('ready');
 });
 
-it('keeps the link in the trash', function (): void {
+it('says an article went to the trash, keeps its link, and says when it is back', function (): void {
     ($this->connect)();
     $this->telema->keyword('k1', 'Elk season in Utah');
-    $item = $this->draft('Elk season in Utah');
+    $item = $this->publish('Elk season in Utah');
     $this->trash($item);
+    $sent = $this->telema->sent('/status');
 
-    expect($this->telema->links)->toBe([$item->id => 'k1']);
+    expect($this->telema->links)->toBe([$item->id => 'k1'])
+        ->and(end($sent)['status'])->toBe('TRASHED')
+        ->and($this->telema->keywords['k1']['status'])->toBe('published');
+
+    $this->restore($item);
+    $sent = $this->telema->sent('/status');
+    expect(end($sent)['status'])->not->toBe('TRASHED');
 });
 
-it('unlinks an article deleted for good', function (): void {
+it('says an article was deleted for good, and unlinks it from a Telema that can’t keep it', function (): void {
     ($this->connect)();
-    $this->telema->keyword('k1', 'Elk season in Utah');
+    $this->telema->keyword('k1', 'Elk season in Utah')->keyword('k2', 'Elk season in Idaho');
     $item = $this->draft('Elk season in Utah');
     ($this->tell)(new ContentDeleted($item->id, 'post', $item->title, null));
 
-    expect($this->telema->links)->toBe([])->and(($this->row)($item->id))->toBeNull();
+    expect($this->telema->links)->toBe([$item->id => 'k1'])
+        ->and($this->telema->sent('/unlink'))->toBe([])
+        ->and(($this->row)($item->id))->toBeNull();
+
+    $other = $this->draft('Elk season in Idaho');
+    $this->telema->old = true;
+    ($this->tell)(new ContentDeleted($other->id, 'post', $other->title, null));
+    expect($this->telema->links)->toBe([$item->id => 'k1'])->and(($this->row)($other->id))->toBeNull();
 });
 
 it('keeps a change while Telema is away, and sends it on the next round', function (): void {
@@ -361,17 +451,24 @@ it('links from the editor in one press, says so, and unlinks', function (): void
         ->and(($this->pane)($item->id)['state'])->toBe('unlinked');
 });
 
-it('links only a keyword that is still free, by Telema’s own title for it', function (): void {
+it('links from the editor a keyword that has an article, and only by Telema’s own title for it', function (): void {
     ($this->connect)();
     $this->telema->keyword('k1', 'elk season in utah')->keyword('k2', 'elk season in idaho');
-    $this->draft('Elk season in Utah');
+    $first = $this->draft('Elk season in Utah');
     $item = $this->draft('My hunting notes');
 
-    // The first is another article's; the second is asked for under a title that isn't its own.
-    expect(($this->do)($item->id, 'link', ['id' => 'k1', 'title' => 'elk season in utah'])->reason)->toContain('isn’t free')
-        ->and(($this->do)($item->id, 'link', ['id' => 'k2', 'title' => 'something else'])->accepted)->toBeFalse()
+    // Asked for under a title that isn't its own, then under none.
+    expect(($this->do)($item->id, 'link', ['id' => 'k2', 'title' => 'something else'])->reason)->toContain('isn’t in Telema')
         ->and(($this->do)($item->id, 'link')->accepted)->toBeFalse()
         ->and($this->telema->links)->not->toHaveKey($item->id);
+
+    // The first is another article's: a Telema that allows one each says so.
+    $this->telema->old = true;
+    expect(array_column(($this->do)($item->id, 'search', ['words' => 'elk season'])->data['keywords'], 'id'))->toBe(['k1', 'k2'])
+        ->and(($this->do)($item->id, 'link', ['id' => 'k1', 'title' => 'elk season in utah'])->reason)->toContain('already linked');
+    $this->telema->old = false;
+    expect(($this->do)($item->id, 'link', ['id' => 'k1', 'title' => 'elk season in utah'])->accepted)->toBeTrue()
+        ->and($this->telema->links)->toBe([$first->id => 'k1', $item->id => 'k1']);
 });
 
 it('says in the editor when Telema doesn’t answer, isn’t connected, or doesn’t cover the content', function (): void {

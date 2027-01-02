@@ -144,7 +144,7 @@ function Unlinked({ act, reload }) {
             ? null
             : found.length > 0
               ? h(Keywords, { list: found, label: 'Keywords found', busy, onLink: link })
-              : h('p', { role: 'status' }, 'No free keyword has those words. One that another article has isn’t listed.'),
+              : h('p', { role: 'status' }, 'No keyword has those words.'),
     );
 }
 

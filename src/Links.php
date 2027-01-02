@@ -40,23 +40,27 @@ final class Links
 
     /**
      * Notes where an article is now. Answers whether there is something to
-     * tell Telema: a linked article whose state or address changed, or, when
-     * articles link by themselves, an unlinked one with a title or an address
-     * not tried yet.
+     * tell Telema: a linked article whose state, address, title or planned
+     * date changed, or, when articles link by themselves, an unlinked one
+     * with a title or an address not tried yet.
+     *
+     * @param  string|null  $scheduledFor  when a scheduled article goes live; null keeps the date it had
      */
-    public static function remember(ItemRef $item, string $state, bool $byItself): bool
+    public static function remember(ItemRef $item, string $state, bool $byItself, ?string $scheduledFor = null): bool
     {
-        return DB::transaction(function () use ($item, $state, $byItself): bool {
+        return DB::transaction(function () use ($item, $state, $byItself, $scheduledFor): bool {
             $row = DB::table(self::TABLE)->where('item_id', $item->id)->lockForUpdate()->first();
             $title = mb_substr(trim($item->title), 0, 512);
+            $goesLive = $state === 'SCHEDULED' ? $scheduledFor ?? $row?->scheduled_for : null;
             $waiting = $row !== null && $row->task_id !== null
-                ? $row->sent_state !== $state || $row->sent_url !== $item->url
+                ? $row->sent_state !== $state || $row->sent_url !== $item->url || $row->sent_title !== $title || $row->sent_scheduled_for !== $goesLive
                 : $byItself && (self::newTitle($row, $title) || self::newAddress($row, $item->url));
 
             DB::table(self::TABLE)->updateOrInsert(['item_id' => $item->id], [
                 'title' => $title,
                 'state' => $state,
                 'url' => $item->url,
+                'scheduled_for' => $goesLive,
                 'waiting' => $waiting,
                 'updated_at' => now(),
             ] + ($item->publishedAt === null ? [] : ['published_at' => $item->publishedAt]));
@@ -76,7 +80,27 @@ final class Links
         return $url !== null && ($row === null || (! $row->kept_off && $row->tried_url !== $url));
     }
 
-    /** The article is gone for good: what's left is to unlink it. */
+    /**
+     * Another plugin says which keyword an article was written for. Answers whether that is news, or
+     * null for an article this plugin doesn't follow. A keyword it has stays, and one somebody took
+     * away isn't put back by hearing the same words again.
+     */
+    public static function told(string $itemId, string $keyword, bool $byItself): ?bool
+    {
+        $row = self::get($itemId);
+
+        if ($row === null) {
+            return null;
+        }
+        if ($row->task_id !== null || ($row->kept_off && $row->told === $keyword)) {
+            return false;
+        }
+        self::change($itemId, ['told' => $keyword, 'waiting' => $byItself]);
+
+        return true;
+    }
+
+    /** The article is gone for good: what's left is to tell Telema. */
     public static function deleted(string $itemId): bool
     {
         return DB::table(self::TABLE)->where('item_id', $itemId)
@@ -96,6 +120,8 @@ final class Links
             'keyword_status' => $status,
             'sent_state' => null,
             'sent_url' => null,
+            'sent_title' => null,
+            'sent_scheduled_for' => null,
             'sent_author' => null,
             'writers' => null,
             'unmatched' => null,
@@ -137,17 +163,25 @@ final class Links
             ->whereRaw('url is not distinct from ?', [$url])->update(['waiting' => false]);
     }
 
-    public static function sent(string $itemId, string $state, ?string $url, string $status): void
+    /** @param  stdClass  $row  the article as it was when it was sent */
+    public static function sent(stdClass $row, string $status): void
     {
-        self::change($itemId, [
-            'sent_state' => $state,
-            'sent_url' => $url,
+        self::change($row->item_id, [
+            'sent_state' => $row->state,
+            'sent_url' => $row->url,
+            'sent_title' => $row->title,
+            'sent_scheduled_for' => $row->scheduled_for,
             'sent_at' => now(),
             'keyword_status' => $status,
             'error' => null,
             'refused' => false,
         ]);
-        self::settle($itemId, $state, $url);
+        self::settle($row);
+    }
+
+    public static function titleSent(stdClass $row): void
+    {
+        self::change($row->item_id, ['sent_title' => $row->title, 'error' => null, 'refused' => false]);
     }
 
     /** @param  array{id: string, name: string}  $author */
@@ -164,10 +198,12 @@ final class Links
     }
 
     /** Nothing left to send, unless the article changed while a send was on its way. */
-    public static function settle(string $itemId, string $state, ?string $url): void
+    public static function settle(stdClass $row): void
     {
-        DB::table(self::TABLE)->where('item_id', $itemId)->where('state', $state)
-            ->whereRaw('url is not distinct from ?', [$url])->update(['waiting' => false]);
+        DB::table(self::TABLE)->where('item_id', $row->item_id)->where('state', $row->state)->where('title', $row->title)
+            ->whereRaw('url is not distinct from ?', [$row->url])
+            ->whereRaw('scheduled_for is not distinct from ?', [$row->scheduled_for])
+            ->update(['waiting' => false]);
     }
 
     public static function failed(string $itemId, string $why, bool $refused = false, bool $waits = true): void

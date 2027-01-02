@@ -2,6 +2,20 @@
 
 Dates are dd/MM/yyyy.
 
+## [1.6.0] - Unreleased
+
+Needs Telema 0.106 for a keyword to have several articles. With an older Telema, everything works as before. It asks for no new permission.
+
+### Added
+
+- Another plugin can say which keyword an article is for (#11). The article is linked to it, whatever its headline and address say. Yenimibo's plugin does this from 0.5.0.
+- An article can be linked to a keyword that already has one: a rewrite or a new season. The editor's search finds those keywords too.
+- Telema gets each article's title, and the time a scheduled one goes live. For articles already linked, press Link articles on Overview once.
+
+### Changed
+
+- An article moved to the trash or deleted is reported, and its keyword keeps it in its list. The keyword stays where it is.
+
 ## [1.5.0] - 02/01/2027
 
 Needs Teme 5 and Telema 0.105 to send authors. Without either, everything else works as before. It asks for no new permission.

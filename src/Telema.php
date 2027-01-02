@@ -20,8 +20,13 @@ use Teme\Contracts\Http\RequestFailed;
 
 final readonly class Telema
 {
-    /** The status word that says only who wrote an article, and leaves its keyword where it is. */
+    /** The status word that says only who wrote an article and what it's called, and leaves its keyword where it is. */
     public const string ONLY_AUTHOR = 'AUTHOR';
+
+    /** An article in the trash, and one deleted for good. Neither moves its keyword. */
+    public const string TRASHED = 'TRASHED';
+
+    public const string DELETED = 'DELETED';
 
     private const int SECONDS = 10;
 
@@ -81,12 +86,15 @@ final readonly class Telema
      *
      * @param  string  $state  how far along it is, or ONLY_AUTHOR to leave the keyword where it is
      * @param  array{id: string, name: string}|null  $author  who wrote it, when readers are told
+     * @param  string|null  $scheduledFor  when it goes live, in UTC, when that is known
      */
-    public function status(string $itemId, string $state, ?string $url, ?string $publishedAt, ?array $author = null): ?StatusAnswer
+    public function status(string $itemId, string $state, ?string $url, ?string $publishedAt, ?array $author = null, ?string $title = null, ?string $scheduledFor = null): ?StatusAnswer
     {
         $data = $this->call('POST', '/status', ['externalId' => $itemId, 'status' => $state]
+            + ($title === null || $title === '' ? [] : ['title' => $title])
             + ($url === null ? [] : ['url' => $url])
             + ($publishedAt === null ? [] : ['publishedAt' => $publishedAt])
+            + ($scheduledFor === null ? [] : ['scheduledFor' => $scheduledFor])
             + ($author === null ? [] : ['author' => $author]), mayDecline: true)['data'] ?? null;
 
         if (! is_array($data)) {

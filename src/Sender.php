@@ -14,6 +14,7 @@ namespace KraftySprouts\Telema;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use stdClass;
 
 final readonly class Sender
 {
@@ -37,7 +38,8 @@ final readonly class Sender
 
         try {
             if ($row->deleted) {
-                if ($row->task_id !== null) {
+                // The keyword remembers the article. A Telema before 0.106 can only have it unlinked.
+                if ($row->task_id !== null && $this->telema->status($itemId, Telema::DELETED, null, null)?->ignored) {
                     $this->telema->unlink($itemId);
                 }
                 Links::forget($itemId);
@@ -45,7 +47,7 @@ final readonly class Sender
                 return;
             }
 
-            if ($row->task_id === null && (! ($byItself ?? $this->options->linksByItself()) || ! $this->findKeyword($itemId, $row->title, $row->url))) {
+            if ($row->task_id === null && (! ($byItself ?? $this->options->linksByItself()) || ! $this->findKeyword($row))) {
                 return;
             }
 
@@ -63,9 +65,18 @@ final readonly class Sender
         }
     }
 
-    /** Links the one keyword the article's address spells out, or else the one with its title: a draft has no address yet. */
-    private function findKeyword(string $itemId, string $title, ?string $url): bool
+    /**
+     * Links the keyword the article was written for, when another plugin said which. Or else the one
+     * its address spells out, or the one with its title: a draft has no address yet.
+     */
+    private function findKeyword(stdClass $row): bool
     {
+        [$itemId, $title, $url] = [$row->item_id, $row->title, $row->url];
+
+        if ($this->linkByTitle($itemId, (string) $row->told)) {
+            return true;
+        }
+
         $words = Words::address($url);
         $byAddress = $words === '' ? [] : $this->telema->search($words);
 
@@ -131,12 +142,14 @@ final readonly class Sender
 
         $author = $row->state === 'PUBLISHED' ? $this->bylines->of($itemId) : null;
 
-        if ($row->sent_state === $row->state && $row->sent_url === $row->url) {
+        if ($row->sent_state === $row->state && $row->sent_url === $row->url && $row->sent_scheduled_for === $row->scheduled_for) {
             // Sent once, and again while nobody in Telema is matched to them: somebody may have been since.
-            if ($author !== null && ($author['id'] !== $row->sent_author || $row->unmatched !== null)) {
-                $this->sendAuthor($itemId, $author);
+            $news = $author !== null && ($author['id'] !== $row->sent_author || $row->unmatched !== null);
+
+            if ($news || $row->sent_title !== $row->title) {
+                $this->sendDetails($row, $news ? $author : null);
             }
-            Links::settle($itemId, $row->state, $row->url);
+            Links::settle($row);
 
             return;
         }
@@ -144,7 +157,7 @@ final readonly class Sender
         $date = $row->state === 'PUBLISHED' && $row->published_at !== null
             ? (new DateTimeImmutable($row->published_at))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z')
             : null;
-        $answer = $this->telema->status($itemId, $row->state, $row->url, $date, $author);
+        $answer = $this->telema->status($itemId, $row->state, $row->url, $date, $author, $row->title, $row->scheduled_for);
 
         if ($answer === null) {
             Links::unlinked($itemId);
@@ -152,7 +165,7 @@ final readonly class Sender
             return;
         }
 
-        Links::sent($itemId, $row->state, $row->url, $answer->status);
+        Links::sent($row, $answer->status);
 
         if ($author !== null) {
             Links::authorSent($itemId, $author, $answer);
@@ -167,26 +180,33 @@ final readonly class Sender
     public function askAgain(string $itemId): void
     {
         $author = $this->bylines->of($itemId);
+        $row = Links::get($itemId);
 
-        if ($author !== null && Links::isLinked($itemId)) {
-            $this->sendAuthor($itemId, $author);
+        if ($author !== null && $row !== null && $row->task_id !== null) {
+            $this->sendDetails($row, $author);
         }
     }
 
     /**
-     * Says who wrote an article whose status Telema already has. The status isn't sent again:
-     * that would take back a move somebody made in Telema.
+     * Says what an article is called now, and who wrote it, when Telema already has its status. The
+     * status isn't sent again: that would take back a move somebody made in Telema.
      *
-     * @param  array{id: string, name: string}  $author
+     * @param  array{id: string, name: string}|null  $author
      */
-    private function sendAuthor(string $itemId, array $author): void
+    private function sendDetails(stdClass $row, ?array $author): void
     {
-        $answer = $this->telema->status($itemId, Telema::ONLY_AUTHOR, null, null, $author);
+        $answer = $this->telema->status($row->item_id, Telema::ONLY_AUTHOR, null, null, $author, $row->title);
 
         if ($answer === null) {
-            Links::unlinked($itemId);
-        } else {
-            Links::authorSent($itemId, $author, $answer);
+            Links::unlinked($row->item_id);
+
+            return;
+        }
+
+        Links::titleSent($row);
+
+        if ($author !== null) {
+            Links::authorSent($row->item_id, $author, $answer);
         }
     }
 }
