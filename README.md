@@ -49,7 +49,7 @@ To install from Git instead, use the address `https://github.com/Krafty-Sprouts-
 
 ## Connect it to Telema
 
-1. In Telema, open the site's **Settings › Connection** and choose **Direct connection**.
+1. In Telema, open the site’s **Settings** and, under **Connection**, choose **Teme or another site**.
 2. Copy the Telema address and the project id. Press **Replace secret** and copy the secret, which is shown only once.
 3. In Teme, open the plugin's settings, enter all three, and agree to let the site connect to that address.
 4. Open **Overview**. It names the site it reached in Telema. **Check connection** asks again.
