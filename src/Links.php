@@ -81,21 +81,19 @@ final class Links
     }
 
     /**
-     * Another plugin says which keyword an article was written for. Answers whether that is news, or
-     * null for an article this plugin doesn't follow. A keyword it has stays, and one somebody took
-     * away isn't put back by hearing the same words again.
+     * Another plugin says which keyword an article was written for. Answers whether that is news: a
+     * keyword it has stays, and one somebody took away isn't put back by hearing the same words
+     * again. It may be said before Teme has told this plugin of the article at all.
      */
-    public static function told(string $itemId, string $keyword, bool $byItself): ?bool
+    public static function told(ItemRef $item, string $state, string $keyword, bool $byItself): bool
     {
-        $row = self::get($itemId);
+        $row = self::get($item->id);
 
-        if ($row === null) {
-            return null;
-        }
-        if ($row->task_id !== null || ($row->kept_off && $row->told === $keyword)) {
+        if ($row !== null && ($row->task_id !== null || ($row->kept_off && $row->told === $keyword))) {
             return false;
         }
-        self::change($itemId, ['told' => $keyword, 'waiting' => $byItself]);
+        self::remember($item, $state, $byItself);
+        self::change($item->id, ['told' => $keyword, 'waiting' => $byItself]);
 
         return true;
     }

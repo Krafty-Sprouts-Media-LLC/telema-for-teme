@@ -34,6 +34,7 @@ use Teme\Contracts\Content\ContentUnpublished;
 use Teme\Contracts\Content\ItemBodyReader;
 use Teme\Contracts\Content\ItemRef;
 use Teme\Contracts\Content\PublishedCounter;
+use Teme\Contracts\Content\ReadRefused;
 use Teme\Contracts\Hooks\Hooks;
 use Teme\Contracts\Http\OutboundHttp;
 use Teme\Contracts\Jobs\Jobs;
@@ -137,7 +138,6 @@ final readonly class TelemaPlugin implements ChecksStatus, HandlesActions, HasPl
      */
     public function handle(ActionRequest $request): ActionAnswer
     {
-        $itemId = (string) $request->payload['itemId'];
         $keyword = mb_substr(trim((string) $request->payload['keyword']), 0, 512);
 
         if ($keyword === '') {
@@ -147,14 +147,22 @@ final readonly class TelemaPlugin implements ChecksStatus, HandlesActions, HasPl
             return ActionAnswer::refused('Telema isn’t connected yet.');
         }
 
-        $byItself = $this->options->linksByItself();
-        $news = Links::told($itemId, $keyword, $byItself);
+        try {
+            $item = $this->content->draft((string) $request->payload['itemId'], $request->personId)->item;
+        } catch (ReadRefused $refused) {
+            return ActionAnswer::refused($refused->getMessage());
+        }
 
-        if ($news === null) {
+        $state = Words::state($item->status);
+
+        if ($state === null || ! $this->options->covers($item->type)) {
             return ActionAnswer::refused('This kind of content isn’t linked to keywords.');
         }
-        if ($news && $byItself) {
-            $this->send($itemId);
+
+        $byItself = $this->options->linksByItself();
+
+        if (Links::told($item, $state, $keyword, $byItself) && $byItself) {
+            $this->send($item->id);
         }
 
         return ActionAnswer::accepted();

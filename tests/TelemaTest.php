@@ -47,8 +47,12 @@ beforeEach(function (): void {
         'secret' => FakeTelema::SECRET,
     ], agreeHosts: true);
     // What another plugin says an article is for.
-    $this->ask = fn (string $id, string $keyword): ActionAnswer => app('App\\Domain\\Plugins\\Pages\\PluginPages')->running('telema')
-        ->handle(new ActionRequest('yenimibo', 'set-keyword', ['itemId' => $id, 'keyword' => $keyword], (string) $this->admin->id));
+    $this->ask = function (string $id, string $keyword): ActionAnswer {
+        ($this->signedIn)((string) $this->admin->id);
+
+        return app('App\\Domain\\Plugins\\Pages\\PluginPages')->running('telema')
+            ->handle(new ActionRequest('yenimibo', 'set-keyword', ['itemId' => $id, 'keyword' => $keyword], (string) $this->admin->id));
+    };
     // Sends a hook as Teme does. Named as text: a plugin's folder may not import Teme's own classes.
     $this->tell = fn (object $hook) => app('App\\Domain\\Hooks\\HookDispatcher')->notify($hook);
     $this->review = fn (ItemRef $item, string $status, string $change) => ($this->tell)(new ContentReviewChanged(
@@ -258,12 +262,24 @@ it('goes by the address and the title when nobody knows the keyword it was told'
     expect($this->telema->links)->toBe([$item->id => 'k1']);
 });
 
-it('refuses a keyword for content it doesn’t follow, and for nobody’s', function (): void {
+it('takes a keyword for an article it hasn’t heard of yet', function (): void {
+    $item = $this->draft('Ohio Lets Drivers Keep a Deer');
+    ($this->connect)();
+    $this->telema->keyword('k1', 'roadkill laws in ohio');
+
+    expect(($this->row)($item->id))->toBeNull()
+        ->and(($this->ask)($item->id, 'roadkill laws in ohio')->accepted)->toBeTrue()
+        ->and($this->telema->links)->toBe([$item->id => 'k1'])
+        ->and($this->telema->keywords['k1']['status'])->toBe('inProgress');
+});
+
+it('refuses a keyword while it isn’t connected, for content it doesn’t cover, and for no article', function (): void {
     $item = $this->draft('Before it was connected');
     expect(($this->ask)($item->id, 'roadkill laws in ohio')->accepted)->toBeFalse();
-    ($this->connect)();
-    expect(($this->ask)($item->id, 'roadkill laws in ohio')->accepted)->toBeFalse()
-        ->and(($this->ask)($item->id, ' ')->accepted)->toBeFalse();
+    ($this->connect)(['types' => ['page']]);
+    expect(($this->ask)($item->id, 'roadkill laws in ohio')->reason)->toContain('isn’t linked to keywords')
+        ->and(($this->ask)($item->id, ' ')->accepted)->toBeFalse()
+        ->and(($this->ask)('01k5z0f1ed00000000000000zz', 'roadkill laws in ohio')->accepted)->toBeFalse();
 });
 
 it('links a rewrite to a keyword that has an article, and a Telema that allows one each says no', function (): void {
