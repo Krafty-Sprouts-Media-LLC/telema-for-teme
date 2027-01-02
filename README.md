@@ -82,7 +82,7 @@ Only administrators can open these pages, until you give someone **Manage keywor
 
 Open the article, then **Tools › Keyword**. The pane says **Linked** or **Not linked**.
 
-When it isn't linked, it lists the closest keywords, the one with the article's address first. Press **Link** beside the right one, or type some words to find another. A keyword another article has isn't listed.
+When it isn't linked, it lists the closest keywords, the one with the article's address first. Press **Link** beside the right one, or type some words to find another. One that already has an article is found too, for a rewrite or a new season.
 
 When it's linked, it shows the keyword, its status in Telema and when it was last sent. **Unlink** takes it away.
 
