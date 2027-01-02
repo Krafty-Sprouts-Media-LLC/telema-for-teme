@@ -2,7 +2,7 @@
 
 Dates are dd/MM/yyyy.
 
-## [1.6.0] - Unreleased
+## [1.6.0] - 02/01/2027
 
 Needs Telema 0.106 for a keyword to have several articles. With an older Telema, everything works as before. It asks for no new permission.
 
