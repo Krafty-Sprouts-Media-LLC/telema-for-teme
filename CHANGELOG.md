@@ -2,7 +2,7 @@
 
 Dates are dd/MM/yyyy.
 
-## [1.5.0] - Unreleased
+## [1.5.0] - 02/01/2027
 
 Needs Teme 5 and Telema 0.105 to send authors. Without either, everything else works as before. It asks for no new permission.
 
